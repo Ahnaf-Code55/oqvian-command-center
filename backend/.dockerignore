@@ -1,0 +1,16 @@
+# Build context for the backend image. Keep the image small by excluding
+# anything that is not needed to run the API.
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite3
+tests/
+*.md

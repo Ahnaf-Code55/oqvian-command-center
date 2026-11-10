@@ -1,0 +1,246 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------------ tokens */
+:root {
+  --background: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f1f3f6;
+  --surface-3: #e9ecf1;
+  --card: #ffffff;
+  --card-hover: #fafbfc;
+  --border: #e3e7ee;
+  --border-strong: #cfd6e2;
+  --foreground: #0d1220;
+  --muted: #5b6579;
+  --muted-2: #8791a5;
+  --primary: #3358e0;
+  --primary-hover: #2748c4;
+  --primary-soft: #eaefff;
+  --primary-foreground: #ffffff;
+  --accent: #7a4bf0;
+  --accent-soft: #f1ecff;
+  --success: #0f9f7a;
+  --success-soft: #e4f7f1;
+  --warning: #b8730b;
+  --warning-soft: #fdf3e0;
+  --danger: #d92d4b;
+  --danger-soft: #fdebee;
+  --info-soft: #e8f0ff;
+  --ring: #3358e0;
+  --chart-1: #3358e0;
+  --chart-2: #7a4bf0;
+  --chart-3: #0f9f7a;
+  --chart-4: #d98b0b;
+  --chart-5: #d92d4b;
+  --grid: rgba(13, 18, 32, 0.07);
+  --shadow-card: 0 1px 2px rgba(13, 18, 32, 0.04), 0 8px 24px -12px rgba(13, 18, 32, 0.12);
+  --shadow-pop: 0 24px 64px -24px rgba(13, 18, 32, 0.28), 0 2px 8px rgba(13, 18, 32, 0.06);
+}
+
+.dark {
+  --background: #080a0f;
+  --surface: #0c0f15;
+  --surface-2: #111621;
+  --surface-3: #171d29;
+  --card: #0e121a;
+  --card-hover: #121722;
+  --border: #1c2331;
+  --border-strong: #2a3446;
+  --foreground: #e8ecf4;
+  --muted: #97a1b5;
+  --muted-2: #6f7a90;
+  --primary: #5b8cff;
+  --primary-hover: #759dff;
+  --primary-soft: rgba(91, 140, 255, 0.12);
+  --primary-foreground: #070b14;
+  --accent: #a47cff;
+  --accent-soft: rgba(164, 124, 255, 0.12);
+  --success: #35d0ba;
+  --success-soft: rgba(53, 208, 186, 0.1);
+  --warning: #f2b050;
+  --warning-soft: rgba(242, 176, 80, 0.1);
+  --danger: #ff6b8a;
+  --danger-soft: rgba(255, 107, 138, 0.1);
+  --info-soft: rgba(91, 140, 255, 0.1);
+  --ring: #5b8cff;
+  --chart-1: #5b8cff;
+  --chart-2: #a47cff;
+  --chart-3: #35d0ba;
+  --chart-4: #f2b050;
+  --chart-5: #ff6b8a;
+  --grid: rgba(232, 236, 244, 0.06);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+  --shadow-pop: 0 32px 80px -24px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-card: var(--card);
+  --color-card-hover: var(--card-hover);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-2: var(--muted-2);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info-soft: var(--info-soft);
+  --color-ring: var(--ring);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-bengali: var(--font-bengali), var(--font-inter), sans-serif;
+  --font-mono: var(--font-mono-code), ui-monospace, monospace;
+
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+}
+
+/* ------------------------------------------------------------------- base */
+* {
+  border-color: var(--border);
+}
+
+html {
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--primary) 30%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Thin, unobtrusive scrollbars — matches the enterprise desktop feel. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 99px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+.bn {
+  font-family: var(--font-bengali), var(--font-inter), sans-serif;
+}
+
+/* Subtle ambient light behind the app shell (dark mode only). */
+.app-ambient {
+  background-image:
+    radial-gradient(900px 420px at 18% -8%, rgba(91, 140, 255, 0.09), transparent 65%),
+    radial-gradient(760px 380px at 92% -4%, rgba(164, 124, 255, 0.07), transparent 60%);
+}
+
+.grid-fade {
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 30%, transparent 75%);
+}
+
+/* ----------------------------------------------------------- motion prims */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes scale-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes slide-in-right {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.86); }
+}
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
+@keyframes ticker {
+  from { transform: translateY(0); }
+  to { transform: translateY(-50%); }
+}
+
+.animate-fade-up { animation: fade-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-fade-in { animation: fade-in 0.25s ease both; }
+.animate-scale-in { animation: scale-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-slide-in { animation: slide-in-right 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.live-dot { animation: pulse-dot 1.8s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* --------------------------------------------------------------- utilities */
+.hairline { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03); }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+.mask-fade-b {
+  mask-image: linear-gradient(to bottom, black 70%, transparent 100%);
+}
+
+/* Print styles for report pages (Business Consultant export). */
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; color: black; }
+}

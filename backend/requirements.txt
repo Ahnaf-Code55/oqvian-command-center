@@ -1,0 +1,28 @@
+# AI Business Command Center — backend runtime dependencies.
+#
+# Demo mode boots with SQLite and zero external credentials; every optional
+# dependency below is only exercised when the matching integration is
+# configured. Pin to exact versions for reproducible deploys.
+
+# ---------------------------------------------------------------- web layer
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+
+# ------------------------------------------------------------ validation
+pydantic==2.10.4
+pydantic-settings==2.7.0
+email-validator==2.2.0
+
+# --------------------------------------------------------------- database
+SQLAlchemy[asyncio]==2.0.36
+aiosqlite==0.20.0            # demo mode / development
+asyncpg==0.30.0              # production PostgreSQL driver
+alembic==1.14.0              # schema migrations
+
+# ------------------------------------------------------------ integrations
+httpx==0.28.1                # outbound calls to Meta, WhatsApp, telephony, LLM
+redis==5.2.1                 # rate limiting + job queue backing store
+
+# ------------------------------------------------------------------ ops
+python-json-logger==3.2.1
