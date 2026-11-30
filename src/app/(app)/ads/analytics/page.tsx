@@ -98,7 +98,7 @@ export default function AdsAnalyticsPage() {
             <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
               <span className="text-muted-2">{item.icon}</span> {item.label}
             </span>
-            <p className="mt-2 text-[20px] font-semibold tabular">{item.value}</p>
+            <p className="mt-2 text-[20px] font-medium tabular">{item.value}</p>
           </Card>
         ))}
       </div>
@@ -165,7 +165,7 @@ export default function AdsAnalyticsPage() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left">
             <thead>
-              <tr className="border-b border-border text-[10px] uppercase tracking-[0.07em] text-muted-2">
+              <tr className="border-b border-border text-[10px] text-muted-2">
                 <th className="px-4 py-2 font-medium">Creative</th>
                 <th className="px-4 py-2 font-medium">Campaign</th>
                 <th className="px-4 py-2 text-right font-medium">CTR</th>

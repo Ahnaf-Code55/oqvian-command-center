@@ -71,7 +71,7 @@ export default function BudgetPage() {
       return;
     }
     if (daily > 50_000 || monthly > 1_500_000) {
-      setCapError("That exceeds the maximum this demo allows. Contact OQVIAN support to raise it.");
+      setCapError("That exceeds the maximum allowed. Contact OQVIAN support to raise it.");
       return;
     }
     const lowering = daily < autonomy.dailySpendCapBdt || monthly < autonomy.monthlySpendCapBdt;
@@ -194,7 +194,7 @@ export default function BudgetPage() {
         ].map((item) => (
           <Card key={item.label} className="p-4">
             <p className="text-[11px] font-medium text-muted">{item.label}</p>
-            <p className="mt-1.5 text-[20px] font-semibold tabular">{item.value}</p>
+            <p className="mt-1.5 text-[20px] font-medium tabular">{item.value}</p>
             <p className="mt-1 text-[10.5px] text-muted-2">{item.hint}</p>
           </Card>
         ))}
@@ -308,7 +308,7 @@ export default function BudgetPage() {
         }
       >
         <div className="space-y-3">
-          <Field label="Daily cap (৳)" required error={capError || undefined} hint="Minimum ৳500, maximum ৳50,000 in this demo.">
+          <Field label="Daily cap (৳)" required error={capError || undefined} hint="Minimum ৳500, maximum ৳50,000.">
             <Input value={dailyCap} onChange={(event) => setDailyCap(event.target.value)} inputMode="numeric" />
           </Field>
           <Field label="Monthly cap (৳)" required hint="Must be at least the daily cap.">

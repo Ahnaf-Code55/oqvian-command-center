@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, Bot, Clock, Gauge, TriangleExclamationPoint, TrendingUp, Zap } from "lucide-react";
 import { Card, CardBody, CardHeader, PageHeader } from "@/components/ui/surface";
 import { Badge, Button, Progress } from "@/components/ui/primitives";
@@ -14,12 +15,13 @@ import { departmentLoad, agentActivityByHour } from "@/lib/data/metrics";
 import { formatBdt, relativeTime } from "@/lib/format";
 import { downloadCsv } from "@/lib/export";
 import { useToast } from "@/lib/store";
-import { AreaTrend, HeatStrip, HorizontalBars, RadialScore } from "@/components/charts/charts";
+import { HeatStrip, HorizontalBars, RadialScore } from "@/components/charts/charts";
 import { ScoreBar, SourceTag, MiniStat } from "@/components/domain/bits";
 import type { Agent } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export default function AgentPerformancePage() {
+  const router = useRouter();
   const { agents } = useAppStore();
   const { push } = useToast();
   const [department, setDepartment] = useState("all");
@@ -110,10 +112,10 @@ export default function AgentPerformancePage() {
         ].map((stat) => (
           <Card key={stat.label} className="p-3.5">
             <div className="flex items-center justify-between">
-              <p className="text-[10.5px] uppercase tracking-[0.07em] text-muted-2">{stat.label}</p>
+              <p className="text-[10.5px] text-muted-2">{stat.label}</p>
               <span className="text-muted-2">{stat.icon}</span>
             </div>
-            <p className="mt-1.5 text-[21px] font-semibold tabular">{stat.value}</p>
+            <p className="mt-1.5 text-[21px] font-medium tabular">{stat.value}</p>
             <p className="text-[10px] text-muted-2">{stat.hint}</p>
           </Card>
         ))}
@@ -163,7 +165,7 @@ export default function AgentPerformancePage() {
           <div className="divide-y divide-border">
             {leaderboard.map((agent, index) => (
               <Link key={agent.slug} href={`/agents/${agent.slug}`} className="flex items-center gap-2.5 px-4 py-2.5 hover:bg-surface-2/60">
-                <span className={cn("flex size-5 shrink-0 items-center justify-center rounded text-[10px] font-semibold", index === 0 ? "bg-warning-soft text-warning" : "bg-surface-2 text-muted-2")}>{index + 1}</span>
+                <span className={cn("flex size-5 shrink-0 items-center justify-center rounded text-[10px] font-medium", index === 0 ? "bg-warning-soft text-warning" : "bg-surface-2 text-muted-2")}>{index + 1}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[11.5px] font-medium">{agent.name}</span>
                   <span className="block text-[9.5px] capitalize text-muted-2">{agent.department}</span>
@@ -225,7 +227,7 @@ export default function AgentPerformancePage() {
             />
             <span className="text-[10px] text-muted-2">{filtered.length} agents · click a row to inspect</span>
           </div>
-          <DataTable data={filtered} columns={columns} pageSize={10} onRowClick={(row) => { window.location.assign(`/agents/${row.slug}`); }} />
+          <DataTable data={filtered} columns={columns} pageSize={10} onRowClick={(row) => router.push(`/agents/${row.slug}`)} />
         </Card>
       </div>
     </>

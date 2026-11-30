@@ -94,8 +94,8 @@ export default function DepartmentsPage() {
                     { label: "Monthly cost", value: formatBdt(cost) },
                   ].map((stat) => (
                     <div key={stat.label} className="bg-card px-4 py-2.5">
-                      <p className="text-[9.5px] uppercase tracking-[0.08em] text-muted-2">{stat.label}</p>
-                      <p className="mt-0.5 text-[14px] font-semibold tabular">{stat.value}</p>
+                      <p className="text-[9.5px] text-muted-2">{stat.label}</p>
+                      <p className="mt-0.5 text-[14px] font-medium tabular">{stat.value}</p>
                     </div>
                   ))}
                 </div>

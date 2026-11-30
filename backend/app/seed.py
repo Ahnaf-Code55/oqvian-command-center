@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 import random
+import secrets
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
@@ -141,10 +143,12 @@ async def seed(session: AsyncSession) -> dict[str, int]:
     )
     session.add(org)
 
+    bootstrap_password = os.environ.get("OQVIAN_DEMO_PASSWORD") or secrets.token_urlsafe(18)
+
     owner = User(
         email="arif@rongdhonu.com.bd",
         full_name="Arif Rahman Chowdhury",
-        password_hash=hash_password("oqvian-demo"),
+        password_hash=hash_password(bootstrap_password),
         locale="bn",
         mfa_enabled=True,
         last_login_at=ago(hours=1),
@@ -160,7 +164,7 @@ async def seed(session: AsyncSession) -> dict[str, int]:
         ("Nabila Karim", "nabila@rongdhonu.com.bd", "manager"),
         ("Sabbir Hossain", "sabbir@rongdhonu.com.bd", "viewer"),
     ]:
-        member = User(email=email, full_name=name, password_hash=hash_password("oqvian-demo"), locale="bn")
+        member = User(email=email, full_name=name, password_hash=hash_password(bootstrap_password), locale="bn")
         session.add(member)
         await session.flush()
         session.add(Membership(user_id=member.id, tenant_id=org.id, role=role, accepted_at=ago(days=30)))

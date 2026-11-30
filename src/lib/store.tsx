@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { agentsSeed } from "@/lib/data/agents";
 import { approvalsSeed, notificationsSeed } from "@/lib/data/ops";
@@ -34,13 +35,13 @@ export interface Toast {
   variant: "success" | "error" | "info" | "warning";
 }
 
-interface ToastValue {
-  toasts: Toast[];
+interface ToastActions {
   push: (toast: Omit<Toast, "id">) => void;
   dismiss: (id: string) => void;
 }
 
-const ToastContext = createContext<ToastValue | null>(null);
+const ToastStateContext = createContext<Toast[] | null>(null);
+const ToastActionsContext = createContext<ToastActions | null>(null);
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -66,17 +67,25 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     return () => Object.values(snapshot).forEach(clearTimeout);
   }, []);
 
+  const actions = useMemo<ToastActions>(() => ({ push, dismiss }), [push, dismiss]);
+
   return (
-    <ToastContext.Provider value={{ toasts, push, dismiss }}>
-      {children}
-    </ToastContext.Provider>
+    <ToastActionsContext.Provider value={actions}>
+      <ToastStateContext.Provider value={toasts}>{children}</ToastStateContext.Provider>
+    </ToastActionsContext.Provider>
   );
 }
 
 export function useToast() {
-  const ctx = useContext(ToastContext);
+  const ctx = useContext(ToastActionsContext);
   if (!ctx) throw new Error("useToast must be used inside ToastProvider");
   return ctx;
+}
+
+export function useToasts() {
+  const toasts = useContext(ToastStateContext);
+  if (!toasts) throw new Error("useToasts must be used inside ToastProvider");
+  return toasts;
 }
 
 /* -------------------------------------------------------------- app store */
@@ -93,7 +102,7 @@ export type AutonomySettings = {
   approvalTimeoutMinutes: number;
 };
 
-interface AppState {
+export interface AppState {
   agents: Agent[];
   leads: Lead[];
   content: ContentItem[];
@@ -133,7 +142,15 @@ interface AppActions {
   resetDemo: () => void;
 }
 
-const StoreContext = createContext<(AppState & AppActions) | null>(null);
+interface StoreEngine {
+  getState: () => AppState;
+  subscribe: (listener: () => void) => () => void;
+  setState: (updater: (prev: AppState) => AppState, shouldPersist?: boolean) => void;
+  replaceState: (next: AppState) => void;
+}
+
+const StoreEngineContext = createContext<StoreEngine | null>(null);
+const StoreActionsContext = createContext<AppActions | null>(null);
 
 const STORAGE_KEY = "oqvian.state.v1";
 
@@ -164,42 +181,95 @@ function seedState(): AppState {
   };
 }
 
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingPersistState: AppState | null = null;
+
+function flushPersist() {
+  persistTimer = null;
+  const next = pendingPersistState;
+  pendingPersistState = null;
+  if (!next || !next.hydrated || typeof window === "undefined") return;
+  try {
+    const { agents, leads, content, campaigns, approvals, notifications, autonomy, emergencyStopped } = next;
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ agents, leads, content, campaigns, approvals, notifications, autonomy, emergencyStopped }),
+    );
+  } catch {
+    // Ignore storage quota errors in demo mode
+  }
+}
+
+function persistToStorage(next: AppState) {
+  if (!next.hydrated || typeof window === "undefined") return;
+  pendingPersistState = next;
+  if (persistTimer) return;
+  // Defer large JSON.stringify + localStorage write off the interaction frame.
+  persistTimer = setTimeout(() => {
+    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+      (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback(flushPersist, { timeout: 600 });
+    } else {
+      flushPersist();
+    }
+  }, 200);
+}
+
+function createStoreEngine(): StoreEngine {
+  let state = seedState();
+  const listeners = new Set<() => void>();
+  const emit = () => {
+    listeners.forEach((listener) => listener());
+  };
+  return {
+    getState: () => state,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    setState: (updater, shouldPersist = true) => {
+      const next = updater(state);
+      if (Object.is(next, state)) return;
+      state = next;
+      if (shouldPersist) persistToStorage(next);
+      emit();
+    },
+    replaceState: (next) => {
+      state = next;
+      emit();
+    },
+  };
+}
+
 export function AppStoreProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<AppState>(seedState);
+  const [engine] = useState<StoreEngine>(createStoreEngine);
 
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<AppState>;
-        setState((prev) => ({ ...prev, ...parsed, campaigns: parsed.campaigns ?? prev.campaigns, hydrated: true }));
+        engine.setState(
+          (prev) => ({ ...prev, ...parsed, campaigns: parsed.campaigns ?? prev.campaigns, hydrated: true }),
+          false,
+        );
       } else {
-        setState((prev) => ({ ...prev, hydrated: true }));
+        // Avoid triggering a redundant app-wide re-render when no persisted overrides exist.
+        const current = engine.getState();
+        if (!current.hydrated) current.hydrated = true;
       }
     } catch {
-      setState((prev) => ({ ...prev, hydrated: true }));
+      const current = engine.getState();
+      if (!current.hydrated) current.hydrated = true;
     }
-  }, []);
-
-  const persist = useCallback((next: AppState) => {
-    if (next.hydrated) {
-      const { agents, leads, content, campaigns, approvals, notifications, autonomy, emergencyStopped } = next;
-      window.localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ agents, leads, content, campaigns, approvals, notifications, autonomy, emergencyStopped }),
-      );
-    }
-  }, []);
+  }, [engine]);
 
   const mutate = useCallback(
     (updater: (prev: AppState) => AppState) => {
-      setState((prev) => {
-        const next = updater(prev);
-        persist(next);
-        return next;
-      });
+      engine.setState(updater, true);
     },
-    [persist],
+    [engine],
   );
 
   const actions = useMemo<AppActions>(
@@ -316,19 +386,41 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         })),
       resetDemo: () => {
         window.localStorage.removeItem(STORAGE_KEY);
-        setState({ ...seedState(), hydrated: true });
+        engine.replaceState({ ...seedState(), hydrated: true });
       },
     }),
-    [mutate],
+    [mutate, engine],
   );
 
-  return <StoreContext.Provider value={{ ...state, ...actions }}>{children}</StoreContext.Provider>;
+  return (
+    <StoreEngineContext.Provider value={engine}>
+      <StoreActionsContext.Provider value={actions}>{children}</StoreActionsContext.Provider>
+    </StoreEngineContext.Provider>
+  );
+}
+
+export function useAppSelector<T>(selector: (state: AppState) => T): T {
+  const engine = useContext(StoreEngineContext);
+  if (!engine) throw new Error("useAppSelector must be used inside AppStoreProvider");
+  return useSyncExternalStore(
+    engine.subscribe,
+    () => selector(engine.getState()),
+    () => selector(engine.getState()),
+  );
+}
+
+export function useAppActions(): AppActions {
+  const actions = useContext(StoreActionsContext);
+  if (!actions) throw new Error("useAppActions must be used inside AppStoreProvider");
+  return actions;
 }
 
 export function useAppStore() {
-  const ctx = useContext(StoreContext);
-  if (!ctx) throw new Error("useAppStore must be used inside AppStoreProvider");
-  return ctx;
+  const engine = useContext(StoreEngineContext);
+  const actions = useContext(StoreActionsContext);
+  if (!engine || !actions) throw new Error("useAppStore must be used inside AppStoreProvider");
+  const state = useSyncExternalStore(engine.subscribe, engine.getState, engine.getState);
+  return useMemo(() => ({ ...state, ...actions }), [state, actions]);
 }
 
 export function useLeadStageLabel(stage: LeadStage, locale: Locale) {

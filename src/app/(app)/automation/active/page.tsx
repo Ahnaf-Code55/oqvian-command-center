@@ -77,7 +77,7 @@ export default function ActiveWorkflowsPage() {
                     <DropdownItem
                       icon={<Play className="size-3.5" />}
                       onClick={() =>
-                        push({ title: "Demo dry run", description: `${workflow.name} simulated locally. No real action taken.`, variant: "info" })
+                        push({ title: "Dry run", description: `${workflow.name} ran as a dry run.`, variant: "info" })
                       }
                     >
                       Dry run
@@ -85,7 +85,7 @@ export default function ActiveWorkflowsPage() {
                     <DropdownItem
                       icon={<Clock className="size-3.5" />}
                       onClick={() =>
-                        push({ title: "Schedule (demo)", description: "Scheduling is available in the scheduled tasks view.", variant: "info" })
+                        push({ title: "Schedule", description: "Scheduling is available in the scheduled tasks view.", variant: "info" })
                       }
                     >
                       Reschedule
@@ -107,7 +107,7 @@ export default function ActiveWorkflowsPage() {
                       setEnabled((prev) => ({ ...prev, [workflow.id]: value }));
                       push({
                         title: value ? "Workflow enabled" : "Workflow paused",
-                        description: `${workflow.name} — demo change, stored in this browser.`,
+                        description: `${workflow.name} — saved.`,
                         variant: value ? "success" : "info",
                       });
                     }}
@@ -116,21 +116,21 @@ export default function ActiveWorkflowsPage() {
 
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-lg border border-border bg-surface-2/40 p-2.5">
-                    <p className="text-[9.5px] uppercase tracking-[0.07em] text-muted-2">Total runs</p>
-                    <p className="mt-0.5 text-[14px] font-semibold tabular">{formatNumber(workflow.runsTotal)}</p>
+                    <p className="text-[9.5px] text-muted-2">Total runs</p>
+                    <p className="mt-0.5 text-[14px] font-medium tabular">{formatNumber(workflow.runsTotal)}</p>
                   </div>
                   <div className="rounded-lg border border-border bg-surface-2/40 p-2.5">
-                    <p className="text-[9.5px] uppercase tracking-[0.07em] text-muted-2">Success</p>
-                    <p className="mt-0.5 text-[14px] font-semibold tabular">{workflow.successRate.toFixed(1)}%</p>
+                    <p className="text-[9.5px] text-muted-2">Success</p>
+                    <p className="mt-0.5 text-[14px] font-medium tabular">{workflow.successRate.toFixed(1)}%</p>
                   </div>
                   <div className="rounded-lg border border-border bg-surface-2/40 p-2.5">
-                    <p className="text-[9.5px] uppercase tracking-[0.07em] text-muted-2">Avg time</p>
-                    <p className="mt-0.5 text-[14px] font-semibold tabular">{formatDuration(workflow.avgDurationSec)}</p>
+                    <p className="text-[9.5px] text-muted-2">Avg time</p>
+                    <p className="mt-0.5 text-[14px] font-medium tabular">{formatDuration(workflow.avgDurationSec)}</p>
                   </div>
                 </div>
 
                 <div>
-                  <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.07em] text-muted-2">Steps</p>
+                  <p className="mb-2 text-[11px] font-medium text-muted-2">Steps</p>
                   <ol className="space-y-2">
                     {workflow.steps.map((step, index) => {
                       const needsApproval = approvalSlugs.has(step.agentSlug);

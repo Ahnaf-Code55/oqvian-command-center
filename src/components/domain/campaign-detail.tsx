@@ -104,7 +104,6 @@ export function CampaignDetailSheet({
       width="max-w-xl"
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[10px] text-muted-2">Demo account · no live spend</span>
           <div className="flex gap-2">
             {campaign.status === "in_review" && (
               <Button size="sm" variant="primary" icon={<Send className="size-3.5" />} onClick={approveLaunch}>
@@ -133,8 +132,8 @@ export function CampaignDetailSheet({
             { label: "ROAS", value: campaign.spentBdt ? `${roas(campaign).toFixed(2)}×` : "—" },
           ].map((item) => (
             <div key={item.label} className="rounded-lg border border-border bg-surface p-2.5">
-              <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">{item.label}</p>
-              <p className="mt-1 text-[16px] font-semibold tabular">{item.value}</p>
+              <p className="text-[10px] text-muted-2">{item.label}</p>
+              <p className="mt-1 text-[16px] font-medium tabular">{item.value}</p>
             </div>
           ))}
         </div>
@@ -243,7 +242,7 @@ export function CampaignDetailSheet({
 export function CampaignMiniStat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div>
-      <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">{label}</p>
+      <p className="text-[10px] text-muted-2">{label}</p>
       <p className="mt-0.5 text-[12.5px] font-medium tabular">{value}</p>
       {hint && <p className="text-[9.5px] text-muted-2">{hint}</p>}
     </div>

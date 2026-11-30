@@ -33,20 +33,22 @@ const highlights = [
   { icon: Globe, title: "Bangla and English", detail: "BDT reporting, Asia/Dhaka time, Bangladeshi phone formatting built in from the start." },
 ];
 
+const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+
 export default function LoginPage() {
   const router = useRouter();
   const { push } = useToast();
   const { locale, setLocale } = useI18n();
   const { theme, setTheme } = useTheme();
 
-  const [email, setEmail] = useState("arif@rongdhonu.com.bd");
-  const [password, setPassword] = useState("oqvian-demo");
+  const [email, setEmail] = useState(DEMO_MODE ? "arif@rongdhonu.com.bd" : "");
+  const [password, setPassword] = useState(DEMO_MODE ? "oqvian-demo" : "");
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState("");
   const [signingIn, setSigningIn] = useState(false);
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!email.trim() || !password.trim()) {
       setError("Enter your email and password to continue.");
@@ -58,8 +60,32 @@ export default function LoginPage() {
     }
     setError("");
     setSigningIn(true);
-    push({ title: "Signing in (demo)", description: "No credentials are checked — this is a demonstration workspace.", variant: "info" });
-    window.setTimeout(() => router.push("/command-center"), 650);
+
+    if (DEMO_MODE) {
+      push({ title: "Signing in", description: "Opening demo workspace.", variant: "info" });
+      window.setTimeout(() => router.push("/command-center"), 650);
+      return;
+    }
+
+    try {
+      const apiBase = process.env.NEXT_PUBLIC_API_BASE || "/api/v1";
+      const response = await fetch(`${apiBase}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email: email.trim(), password }),
+      });
+      if (!response.ok) {
+        setError("Invalid email or password.");
+        setSigningIn(false);
+        return;
+      }
+      push({ title: "Signed in", description: "Redirecting to your workspace.", variant: "success" });
+      router.push("/command-center");
+    } catch {
+      setError("Unable to reach authentication service.");
+      setSigningIn(false);
+    }
   };
 
   return (
@@ -75,7 +101,7 @@ export default function LoginPage() {
           <p className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary-soft px-2.5 py-1 text-[10.5px] font-medium text-primary">
             <Sparkles className="size-3" /> AI Business Command Center
           </p>
-          <h1 className="text-[30px] font-semibold leading-[1.15] tracking-[-0.02em] text-foreground">
+          <h1 className="text-[30px] font-medium leading-[1.15] tracking-[-0.02em] text-foreground">
             Run your whole business with an AI workforce behind you.
           </h1>
           <p className="mt-3 text-[13px] leading-6 text-muted">
@@ -136,18 +162,10 @@ export default function LoginPage() {
 
         <div className="flex flex-1 items-center justify-center px-6 py-8 lg:px-10">
           <div className="w-full max-w-sm">
-            <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-foreground">Sign in to your workspace</h2>
+            <h2 className="text-[20px] font-medium tracking-[-0.02em] text-foreground">Sign in to your workspace</h2>
             <p className="mt-1 text-[12.5px] text-muted">
-              {locale === "bn" ? "আপনার ওয়ার্কস্পেসে প্রবেশ করুন।" : "Welcome back. Enter your credentials to continue."}
+              {locale === "bn" ? "আপনার ওয়ার্কস্পেসে প্রবেশ করুন।" : "Sign in to your workspace."}
             </p>
-
-            <div className="mt-5 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft/40 px-3 py-2.5 text-[11px] leading-4 text-muted">
-              <Lock className="mt-px size-3.5 shrink-0 text-warning" />
-              <span>
-                <span className="font-medium text-foreground">Demonstration workspace.</span> Any details work — nothing
-                is verified and no session is created on a server.
-              </span>
-            </div>
 
             <form onSubmit={submit} className="mt-5 space-y-4">
               <Field label="Email address" required error={error}>
@@ -208,7 +226,7 @@ export default function LoginPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => push({ title: "Password reset (demo)", description: "In production this emails a secure reset link.", variant: "info" })}
+                  onClick={() => push({ title: "Password reset", description: "In production this emails a secure reset link.", variant: "info" })}
                   className="font-medium text-primary hover:underline"
                 >
                   Forgot password?
@@ -220,42 +238,46 @@ export default function LoginPage() {
               </Button>
             </form>
 
-            <div className="my-5 flex items-center gap-3 text-[10.5px] uppercase tracking-[0.14em] text-muted-2">
-              <span className="h-px flex-1 bg-border" />
-              demo shortcuts
-              <span className="h-px flex-1 bg-border" />
-            </div>
+            {DEMO_MODE && (
+              <>
+                <div className="my-5 flex items-center gap-3 text-[10.5px] text-muted-2">
+                  <span className="h-px flex-1 bg-border" />
+                  quick sign in
+                  <span className="h-px flex-1 bg-border" />
+                </div>
 
-            <div className="space-y-2">
-              <Button
-                variant="secondary"
-                size="md"
-                className="w-full justify-start"
-                icon={<Sparkles className="size-4 text-primary" />}
-                onClick={() => router.push("/command-center")}
-              >
-                Continue as the owner (Arif Rahman Chowdhury)
-              </Button>
-              <Button
-                variant="ghost"
-                size="md"
-                className="w-full justify-start"
-                icon={<CircleCheck className="size-4 text-success" />}
-                onClick={() => router.push("/onboarding")}
-              >
-                See the setup flow instead
-              </Button>
-              <Link
-                href="/admin"
-                className="flex w-full items-center justify-start gap-2 rounded-lg px-3 py-2.5 text-[12.5px] text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
-              >
-                <ShieldCheck className="size-4" /> OQVIAN operator portal
-              </Link>
-            </div>
+                <div className="space-y-2">
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    className="w-full justify-start"
+                    icon={<Sparkles className="size-4 text-primary" />}
+                    onClick={() => router.push("/command-center")}
+                  >
+                    Continue as the owner (Arif Rahman Chowdhury)
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="md"
+                    className="w-full justify-start"
+                    icon={<CircleCheck className="size-4 text-success" />}
+                    onClick={() => router.push("/onboarding")}
+                  >
+                    See the setup flow instead
+                  </Button>
+                  <Link
+                    href="/admin"
+                    className="flex w-full items-center justify-start gap-2 rounded-lg px-3 py-2.5 text-[12.5px] text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+                  >
+                    <ShieldCheck className="size-4" /> OQVIAN operator portal
+                  </Link>
+                </div>
+              </>
+            )}
 
             <p className="mt-6 flex items-center justify-between text-[10.5px] text-muted-2">
               <span>Protected by MFA in production</span>
-              <SourceTag source="demo" />
+              {DEMO_MODE && <SourceTag source="demo" />}
             </p>
           </div>
         </div>

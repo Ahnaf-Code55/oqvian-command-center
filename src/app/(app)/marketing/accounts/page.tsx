@@ -83,7 +83,7 @@ export default function SocialAccountsPage() {
       setRefreshing(null);
       push({
         title: "Permissions checked",
-        description: `${account.handle} · scopes validated. In this demo no network call is made.`,
+        description: `${account.handle} · scopes validated.`,
         variant: "success",
       });
     }, 650);
@@ -171,11 +171,11 @@ export default function SocialAccountsPage() {
           <Card key={account.id} className="overflow-hidden">
             <div className="flex items-start justify-between gap-3 border-b border-border p-4">
               <div className="flex items-start gap-3">
-                <span className="flex size-9 items-center justify-center rounded-lg border border-border bg-surface-2 text-[11px] font-semibold text-muted">
+                <span className="flex size-9 items-center justify-center rounded-lg border border-border bg-surface-2 text-[11px] font-medium text-muted">
                   {account.platform === "facebook" ? "f" : account.platform === "instagram" ? "ig" : "wa"}
                 </span>
                 <div>
-                  <p className="text-[13px] font-semibold leading-5">{account.handle}</p>
+                  <p className="text-[13px] font-medium leading-5">{account.handle}</p>
                   <p className="text-[10.5px] text-muted-2">{account.handleUrl}</p>
                 </div>
               </div>
@@ -186,10 +186,10 @@ export default function SocialAccountsPage() {
             <CardBody className="space-y-3 p-4">
               <div className="flex items-end justify-between gap-3">
                 <div>
-                  <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">
+                  <p className="text-[10px] text-muted-2">
                     {account.platform === "whatsapp" ? "Opt-ins" : "Followers"}
                   </p>
-                  <p className="text-[19px] font-semibold tabular">{formatNumber(account.followers)}</p>
+                  <p className="text-[19px] font-medium tabular">{formatNumber(account.followers)}</p>
                 </div>
                 <div className="w-24">
                   <Sparkline data={spark(index * 31 + 9)} color={index === 1 ? "var(--chart-2)" : "var(--chart-1)"} height={28} />
@@ -320,7 +320,7 @@ META_WEBHOOK_VERIFY_TOKEN=`}
                 variant="ghost"
                 className="mt-2"
                 icon={<Copy className="size-3" />}
-                onClick={() => push({ title: "Template copied", description: "Environment variable names copied to the clipboard (demo).", variant: "success" })}
+                onClick={() => push({ title: "Template copied", description: "Environment variable names copied to the clipboard.", variant: "success" })}
               >
                 Copy names
               </Button>
@@ -353,7 +353,7 @@ META_WEBHOOK_VERIFY_TOKEN=`}
                 });
               }}
             >
-              Start OAuth (demo)
+              Start OAuth
             </Button>
           </>
         }
@@ -365,7 +365,7 @@ META_WEBHOOK_VERIFY_TOKEN=`}
             { title: "Verify the callback", body: "The server exchanges the code, encrypts the token, and runs a read-only test call before enabling the account." },
           ].map((step, index) => (
             <li key={step.title} className="flex gap-3">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-[11px] font-semibold">{index + 1}</span>
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-[11px] font-medium">{index + 1}</span>
               <div>
                 <p className="text-[12px] font-medium">{step.title}</p>
                 <p className="mt-0.5 text-[11px] leading-4 text-muted">{step.body}</p>

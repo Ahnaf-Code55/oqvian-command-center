@@ -88,7 +88,7 @@ export default function SalesAnalyticsPage() {
               </span>
               <Delta value={item.delta} />
             </div>
-            <p className="mt-2 text-[20px] font-semibold tabular tracking-[-0.02em]">{item.value}</p>
+            <p className="mt-2 text-[20px] font-medium tabular tracking-[-0.02em]">{item.value}</p>
             <p className="mt-0.5 truncate text-[10px] text-muted-2">{item.hint}</p>
           </Card>
         ))}
@@ -111,15 +111,15 @@ export default function SalesAnalyticsPage() {
             />
             <div className="mt-3 grid grid-cols-3 gap-3 border-t border-border pt-3 text-[11px]">
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Best week</p>
+                <p className="text-[10px] text-muted-2">Best week</p>
                 <p className="font-medium">W10 · 6 won</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Lead → qualified</p>
+                <p className="text-[10px] text-muted-2">Lead → qualified</p>
                 <p className="font-medium">53%</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Qualified → won</p>
+                <p className="text-[10px] text-muted-2">Qualified → won</p>
                 <p className="font-medium">16.2%</p>
               </div>
             </div>
@@ -174,7 +174,7 @@ export default function SalesAnalyticsPage() {
                   <span className="text-[11px] text-muted">{row.label}</span>
                   <Badge tone={row.tone}>{row.confidence}</Badge>
                 </div>
-                <p className="mt-1 text-[19px] font-semibold tabular">{formatBdt(row.value, { compact: true })}</p>
+                <p className="mt-1 text-[19px] font-medium tabular">{formatBdt(row.value, { compact: true })}</p>
               </div>
             ))}
             <div>

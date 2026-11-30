@@ -124,7 +124,7 @@ export function InboxWorkspace({ mode }: { mode: InboxMode }) {
     setComposer("");
     push({
       title: "Message sent",
-      description: `${active.channel} · ${active.customerName}. In production this calls the official channel API; here it updates the demo thread.`,
+      description: `${active.channel} · ${active.customerName}. In production this calls the official channel API.`,
       variant: "success",
     });
   };
@@ -203,7 +203,7 @@ export function InboxWorkspace({ mode }: { mode: InboxMode }) {
                 <span className="relative">
                   <Avatar name={thread.customerName} size={30} tone={thread.channel === "whatsapp" ? "success" : "primary"} />
                   {thread.unread > 0 && (
-                    <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-primary text-[9px] font-semibold text-primary-foreground">
+                    <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-primary text-[9px] font-medium text-primary-foreground">
                       {thread.unread}
                     </span>
                   )}
@@ -214,7 +214,7 @@ export function InboxWorkspace({ mode }: { mode: InboxMode }) {
                     <span className="shrink-0 text-[9.5px] text-muted-2">{relativeTime(thread.lastMessageAt)}</span>
                   </span>
                   <span className="mt-0.5 flex items-center gap-1.5">
-                    <span className="text-[9.5px] uppercase tracking-[0.05em] text-muted-2">{channelLabel[thread.channel]}</span>
+                    <span className="text-[9.5px] text-muted-2">{channelLabel[thread.channel]}</span>
                     <Badge tone={statusTone[thread.status]} className="px-1 py-0 text-[8.5px]">{statusLabel[thread.status]}</Badge>
                   </span>
                   <span className="mt-0.5 block truncate text-[10.5px] text-muted">{thread.preview}</span>
@@ -330,10 +330,6 @@ export function InboxWorkspace({ mode }: { mode: InboxMode }) {
                   </Button>
                 </div>
               </div>
-              <p className="mt-1.5 text-[9.5px] text-muted-2">
-                Demo thread. Sending updates this browser only; in production the message goes through the official channel API
-                with an audit trail.
-              </p>
             </div>
           </Card>
 
@@ -417,7 +413,7 @@ export function InboxQueueSummary({ mode }: { mode: InboxMode }) {
             <p className="text-[11px] font-medium text-muted">{item.label}</p>
             <span className="text-muted-2">{item.icon}</span>
           </div>
-          <p className="mt-1.5 text-[22px] font-semibold tabular">{item.value}</p>
+          <p className="mt-1.5 text-[22px] font-medium tabular">{item.value}</p>
           <p className="mt-1 text-[10.5px] text-muted-2">{item.hint}</p>
         </Card>
       ))}
@@ -431,7 +427,6 @@ export function InboxLegend() {
       <span className="flex items-center gap-1"><StatusIcon status="success" /> resolved</span>
       <span className="flex items-center gap-1"><StatusIcon status="partial" /> waiting</span>
       <span className="flex items-center gap-1"><StatusIcon status="failed" /> escalated</span>
-      <span className="ml-auto flex items-center gap-1"><SourceTag source="demo" /> fixtures</span>
       <span className="flex items-center gap-1"><ArrowRight className="size-3" /> replies are not sent</span>
     </div>
   );

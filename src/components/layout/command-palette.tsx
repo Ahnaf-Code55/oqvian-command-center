@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { CornerDownLeft, Search, ShieldOff, SunMoon } from "lucide-react";
 import { allNavItems } from "@/lib/nav";
 import { useI18n } from "@/lib/i18n/provider";
 import { useTheme } from "@/lib/theme";
-import { useAppStore, useToast } from "@/lib/store";
+import { useAppActions, useAppSelector, useToast } from "@/lib/store";
 import { Kbd } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 
@@ -19,52 +19,27 @@ interface PaletteItem {
   run: () => void;
 }
 
-export function CommandPalette() {
+function CommandPaletteDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const { t } = useI18n();
   const { theme, setTheme } = useTheme();
   const { push } = useToast();
-  const { emergencyStopped, setEmergencyStop, approvals } = useAppStore();
-  const [open, setOpen] = useState(false);
+  const emergencyStopped = useAppSelector((s) => s.emergencyStopped);
+  const pending = useAppSelector((s) => s.approvals.reduce((n, item) => n + (item.status === "pending" ? 1 : 0), 0));
+  const { setEmergencyStop } = useAppActions();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const close = useCallback(() => {
-    setOpen(false);
-    setQuery("");
-    setActive(0);
-  }, []);
-
   useEffect(() => {
-    const openHandler = () => setOpen(true);
-    const keyHandler = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setOpen((value) => !value);
-      }
-    };
-    window.addEventListener("oqvian:palette", openHandler);
-    window.addEventListener("keydown", keyHandler);
+    const timer = setTimeout(() => inputRef.current?.focus(), 30);
+    document.body.style.overflow = "hidden";
     return () => {
-      window.removeEventListener("oqvian:palette", openHandler);
-      window.removeEventListener("keydown", keyHandler);
+      clearTimeout(timer);
+      document.body.style.overflow = "";
     };
   }, []);
-
-  useEffect(() => {
-    if (open) {
-      const timer = setTimeout(() => inputRef.current?.focus(), 30);
-      document.body.style.overflow = "hidden";
-      return () => {
-        clearTimeout(timer);
-        document.body.style.overflow = "";
-      };
-    }
-  }, [open]);
-
-  const pending = approvals.filter((item) => item.status === "pending").length;
 
   const items = useMemo<PaletteItem[]>(() => {
     const navigation = allNavItems.map((item) => ({
@@ -72,7 +47,7 @@ export function CommandPalette() {
       title: t(item.labelKey),
       subtitle: item.href,
       icon: item.icon,
-      run: () => router.push(item.href),
+      run: () => startTransition(() => router.push(item.href)),
     }));
 
     const actions: PaletteItem[] = [
@@ -88,7 +63,7 @@ export function CommandPalette() {
         title: `Review ${pending} pending approval${pending === 1 ? "" : "s"}`,
         subtitle: "Approval Center · human decision required",
         icon: ShieldOff,
-        run: () => router.push("/approvals"),
+        run: () => startTransition(() => router.push("/approvals")),
       },
       {
         id: "action-stop",
@@ -125,26 +100,23 @@ export function CommandPalette() {
   }, [query]);
 
   useEffect(() => {
-    if (!open) return;
     const node = listRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`);
     node?.scrollIntoView({ block: "nearest" });
-  }, [active, open]);
-
-  if (!open) return null;
+  }, [active]);
 
   const choose = (item: PaletteItem) => {
     item.run();
-    close();
+    onClose();
   };
 
   return createPortal(
     <div className="fixed inset-0 z-[110] flex items-start justify-center p-4 pt-[12vh]">
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-[3px] animate-fade-in" onClick={close} />
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-[3px] animate-fade-in" onClick={onClose} />
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
-        className="relative z-10 w-full max-w-xl overflow-hidden rounded-xl border border-border bg-card shadow-[var(--shadow-pop)] animate-scale-in"
+        className="relative z-10 w-full max-w-xl overflow-hidden rounded-xl glass animate-scale-in"
       >
         <div className="flex items-center gap-2.5 border-b border-border px-3.5 py-3">
           <Search className="size-4 text-muted-2" />
@@ -153,7 +125,7 @@ export function CommandPalette() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Escape") close();
+              if (event.key === "Escape") onClose();
               if (event.key === "ArrowDown") {
                 event.preventDefault();
                 setActive((value) => Math.min(items.length - 1, value + 1));
@@ -217,10 +189,34 @@ export function CommandPalette() {
             <Kbd>↑</Kbd>
             <Kbd>↓</Kbd> navigate <Kbd>↵</Kbd> open
           </span>
-          <span>Demo workspace · no external action is taken</span>
         </div>
       </div>
     </div>,
     document.body,
   );
 }
+
+export const CommandPalette = memo(function CommandPalette() {
+  const [open, setOpen] = useState(false);
+
+  const close = useCallback(() => setOpen(false), []);
+
+  useEffect(() => {
+    const openHandler = () => setOpen(true);
+    const keyHandler = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setOpen((value) => !value);
+      }
+    };
+    window.addEventListener("oqvian:palette", openHandler);
+    window.addEventListener("keydown", keyHandler);
+    return () => {
+      window.removeEventListener("oqvian:palette", openHandler);
+      window.removeEventListener("keydown", keyHandler);
+    };
+  }, []);
+
+  if (!open) return null;
+  return <CommandPaletteDialog onClose={close} />;
+});

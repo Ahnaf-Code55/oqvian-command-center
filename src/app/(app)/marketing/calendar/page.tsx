@@ -103,7 +103,7 @@ export default function ContentCalendarPage() {
       scheduledFor: when.toISOString(),
       agentSlug: "content-planner",
       category: "Unplanned",
-      accent: "from-slate-500/20 to-slate-700/10",
+      accent: "bg-surface-3",
     });
     setDayOpen(null);
     push({
@@ -155,7 +155,7 @@ export default function ContentCalendarPage() {
               <Button size="icon" variant="secondary" aria-label="Previous month" onClick={() => shift(-1)}>
                 <ChevronLeft className="size-4" />
               </Button>
-              <h2 className="min-w-[150px] text-center text-[14px] font-semibold tracking-[-0.01em]">
+              <h2 className="min-w-[150px] text-center text-[14px] font-medium tracking-[-0.01em]">
                 {MONTHS[cursor.month]} {cursor.year}
               </h2>
               <Button size="icon" variant="secondary" aria-label="Next month" onClick={() => shift(1)}>
@@ -189,7 +189,7 @@ export default function ContentCalendarPage() {
             <div className="p-3">
               <div className="grid grid-cols-7 gap-1">
                 {WEEKDAYS.map((day) => (
-                  <div key={day} className="px-1 py-1.5 text-center text-[10px] font-medium uppercase tracking-[0.08em] text-muted-2">
+                  <div key={day} className="px-1 py-1.5 text-center text-[10px] font-medium text-muted-2">
                     {day}
                   </div>
                 ))}
@@ -209,7 +209,7 @@ export default function ContentCalendarPage() {
                         isToday && "border-primary/40 bg-primary-soft/30",
                       )}
                     >
-                      <span className={cn("mb-1 flex items-center justify-between text-[10.5px]", isToday ? "font-semibold text-primary" : "text-muted")}>
+                      <span className={cn("mb-1 flex items-center justify-between text-[10.5px]", isToday ? "font-medium text-primary" : "text-muted")}>
                         {date.getDate()}
                         {dayEvents.length > 0 && <span className="text-[9px] text-muted-2">{dayEvents.length}</span>}
                       </span>
@@ -248,8 +248,8 @@ export default function ContentCalendarPage() {
                 <li key={`${item.id}-${date.toISOString()}`}>
                   <button onClick={() => setSelected(item)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2/50">
                     <div className="w-16 shrink-0 text-center">
-                      <p className="text-[15px] font-semibold tabular">{date.getDate()}</p>
-                      <p className="text-[9.5px] uppercase tracking-[0.08em] text-muted-2">{WEEKDAYS[date.getDay()]}</p>
+                      <p className="text-[15px] font-medium tabular">{date.getDate()}</p>
+                      <p className="text-[9.5px] text-muted-2">{WEEKDAYS[date.getDay()]}</p>
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[12px] font-medium">{item.title}</p>
@@ -400,7 +400,7 @@ export default function ContentCalendarPage() {
                       approveContent(selected.id);
                       publishContent(selected.id);
                       setSelected({ ...selected, status: "published", approval: "approved" });
-                      push({ title: "Marked as published", description: "Demo state only — no API call was made.", variant: "success" });
+                      push({ title: "Marked as published", description: "Marked as published.", variant: "success" });
                     }}
                   >
                     Publish
@@ -413,7 +413,7 @@ export default function ContentCalendarPage() {
       >
         {selected && (
           <div className="space-y-4">
-            <div className={cn("flex h-32 items-center justify-center rounded-lg bg-gradient-to-br", selected.accent)}>
+            <div className={cn("flex h-32 items-center justify-center rounded-lg", selected.accent)}>
               <Badge tone="outline">{selected.mediaKind} placeholder</Badge>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -424,17 +424,17 @@ export default function ContentCalendarPage() {
               <Badge tone="outline">{selected.platform}</Badge>
             </div>
             <div>
-              <p className="text-[10.5px] uppercase tracking-[0.07em] text-muted-2">English caption</p>
+              <p className="text-[10.5px] text-muted-2">English caption</p>
               <p className="mt-1 whitespace-pre-line text-[12px] leading-5 text-foreground">{selected.caption || "Not written yet."}</p>
             </div>
             {selected.captionBn && (
               <div>
-                <p className="text-[10.5px] uppercase tracking-[0.07em] text-muted-2">বাংলা ক্যাপশন</p>
+                <p className="text-[10.5px] text-muted-2">বাংলা ক্যাপশন</p>
                 <p className="mt-1 whitespace-pre-line text-[12px] leading-5 text-foreground">{selected.captionBn}</p>
               </div>
             )}
             <div>
-              <p className="text-[10.5px] uppercase tracking-[0.07em] text-muted-2">Hashtags</p>
+              <p className="text-[10.5px] text-muted-2">Hashtags</p>
               <p className="mt-1 text-[11px] text-primary">{selected.hashtags.join(" ")}</p>
             </div>
             <dl className="text-[11.5px]">

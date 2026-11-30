@@ -5,12 +5,19 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:hardened": "next build && node scripts/harden-release.mjs --web",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "harden:audit": "bla lint . && bla verify-weave .",
+    "harden:web": "node scripts/harden-release.mjs --web",
+    "harden:backend": "node scripts/harden-release.mjs --backend",
+    "harden:all": "node scripts/harden-release.mjs --all"
   },
   "dependencies": {
+    "@whop/react": "^0.3.2",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
+    "frosted-ui": "^0.0.1-canary.77",
     "lucide-react": "^1.70.0",
     "next": "16.4.6",
     "react": "19.3.0",
@@ -24,6 +31,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "bla-agents": "^3.6.1",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",

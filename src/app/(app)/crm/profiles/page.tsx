@@ -124,7 +124,7 @@ export default function CrmProfilesPage() {
                 <div className="flex min-w-0 items-center gap-3">
                   <Avatar name={customer.name} size={40} tone={customer.segment === "high_value" ? "success" : "primary"} />
                   <div className="min-w-0">
-                    <p className="truncate text-[13px] font-semibold">{customer.name}</p>
+                    <p className="truncate text-[13px] font-medium">{customer.name}</p>
                     <p className="flex items-center gap-1 truncate text-[10.5px] text-muted-2">
                       <MapPin className="size-3 shrink-0" /> {customer.location}
                     </p>
@@ -136,18 +136,18 @@ export default function CrmProfilesPage() {
               <CardBody className="space-y-3 pt-0">
                 <div className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-surface-2/40 p-2.5 text-center">
                   <div>
-                    <p className="text-[9.5px] uppercase tracking-[0.07em] text-muted-2">Value</p>
-                    <p className="mt-0.5 text-[12.5px] font-semibold tabular">
+                    <p className="text-[9.5px] text-muted-2">Value</p>
+                    <p className="mt-0.5 text-[12.5px] font-medium tabular">
                       {customer.lifetimeValueBdt > 0 ? formatBdt(customer.lifetimeValueBdt, { compact: true }) : "—"}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[9.5px] uppercase tracking-[0.07em] text-muted-2">Projects</p>
-                    <p className="mt-0.5 text-[12.5px] font-semibold tabular">{customer.orders}</p>
+                    <p className="text-[9.5px] text-muted-2">Projects</p>
+                    <p className="mt-0.5 text-[12.5px] font-medium tabular">{customer.orders}</p>
                   </div>
                   <div>
-                    <p className="text-[9.5px] uppercase tracking-[0.07em] text-muted-2">Since</p>
-                    <p className="mt-0.5 text-[12.5px] font-semibold">
+                    <p className="text-[9.5px] text-muted-2">Since</p>
+                    <p className="mt-0.5 text-[12.5px] font-medium">
                       {formatDate(customer.since, { short: true })}
                     </p>
                   </div>

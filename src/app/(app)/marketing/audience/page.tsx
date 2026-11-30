@@ -153,7 +153,7 @@ export default function AudiencePage() {
               <p className="text-[11px] font-medium text-muted">{item.label}</p>
               <Delta value={item.delta} />
             </div>
-            <p className="mt-1.5 text-[22px] font-semibold tabular">{item.value}</p>
+            <p className="mt-1.5 text-[22px] font-medium tabular">{item.value}</p>
             <p className="mt-1 text-[10.5px] text-muted-2">{item.hint}</p>
           </Card>
         ))}
@@ -219,9 +219,9 @@ export default function AudiencePage() {
               <table className="w-full text-left">
                 <thead className="bg-surface-2/50">
                   <tr>
-                    <th className="px-2.5 py-2 text-[9.5px] uppercase tracking-[0.07em] text-muted-2">City</th>
-                    <th className="px-2.5 py-2 text-right text-[9.5px] uppercase tracking-[0.07em] text-muted-2">Share</th>
-                    <th className="px-2.5 py-2 text-right text-[9.5px] uppercase tracking-[0.07em] text-muted-2">Est. CPL</th>
+                    <th className="px-2.5 py-2 text-[9.5px] text-muted-2">City</th>
+                    <th className="px-2.5 py-2 text-right text-[9.5px] text-muted-2">Share</th>
+                    <th className="px-2.5 py-2 text-right text-[9.5px] text-muted-2">Est. CPL</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -282,7 +282,7 @@ export default function AudiencePage() {
             {personas.map((persona) => (
               <div key={persona.id} className="rounded-lg border border-border bg-surface p-3">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="text-[12.5px] font-semibold">{persona.name}</p>
+                  <p className="text-[12.5px] font-medium">{persona.name}</p>
                   <Badge tone="primary">{persona.share}%</Badge>
                 </div>
                 <dl className="mt-2 space-y-1 text-[10.5px]">
@@ -310,8 +310,8 @@ export default function AudiencePage() {
                 { label: "Fake / inactive", value: "6.2%", note: "Below the 9% platform average" },
               ].map((item) => (
                 <div key={item.label} className="rounded-lg border border-border bg-surface p-2.5">
-                  <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">{item.label}</p>
-                  <p className="mt-1 text-[15px] font-semibold tabular">{item.value}</p>
+                  <p className="text-[10px] text-muted-2">{item.label}</p>
+                  <p className="mt-1 text-[15px] font-medium tabular">{item.value}</p>
                   <p className="mt-0.5 text-[10px] leading-4 text-muted-2">{item.note}</p>
                 </div>
               ))}

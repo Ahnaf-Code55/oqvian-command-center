@@ -25,17 +25,22 @@ async def live() -> dict[str, str]:
 
 @router.get("/health/ready")
 async def ready(session: AsyncSession = Depends(get_session)) -> dict[str, object]:
-    database = "ok"
+    database_ok = True
+    database_detail = "ok"
     try:
         await session.execute(text("SELECT 1"))
     except Exception as exc:  # noqa: BLE001
-        database = f"error: {exc}"
+        database_ok = False
+        database_detail = "unavailable" if settings.is_production else f"error: {exc}"
+
+    if settings.is_production:
+        return {"status": "ok" if database_ok else "degraded"}
 
     return {
-        "status": "ok" if database == "ok" else "degraded",
+        "status": "ok" if database_ok else "degraded",
         "env": settings.env,
         "demo_mode": settings.demo_mode,
-        "database": database,
+        "database": database_detail,
         "integrations": {adapter.provider: adapter.status()["status"] for adapter in ALL_ADAPTERS},
         "llm": "configured" if settings.llm_provider != "none" and settings.llm_api_key else "not_configured",
     }

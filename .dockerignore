@@ -1,0 +1,28 @@
+# Build context for the Next.js web image.
+# Exclude source control, secrets, backend code, docs, and local caches.
+.git/
+.gitignore
+.env
+.env.*
+node_modules/
+.next/
+out/
+build/
+coverage/
+.vercel/
+.claude/
+.hallmark/
+.bla-hardened/
+.bla-staging/
+.bla-report.json
+.bla-manifest.json
+.venv-build/
+backend/
+docs/
+infra/
+nginx/
+certs/
+docker-compose*.yml
+*.md
+*.log
+*.tsbuildinfo

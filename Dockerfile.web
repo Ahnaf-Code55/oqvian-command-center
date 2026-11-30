@@ -1,5 +1,5 @@
 # ============================================================================
-# AI Business Command Center — web (Next.js) image.
+# AI Business Command Center — hardened web (Next.js + BLA Counter-REA) image.
 # ============================================================================
 
 FROM node:22-alpine AS deps
@@ -9,10 +9,16 @@ RUN npm ci --no-audit --no-fund
 
 FROM node:22-alpine AS builder
 WORKDIR /app
+ARG NEXT_HASH_SALT=oqvian-cc-rel-1
+ARG BLA_INTENSITY=maximum
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-ENV NEXT_TELEMETRY_DISABLED=1
-RUN npm run build
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    NODE_ENV=production \
+    NEXT_HASH_SALT=${NEXT_HASH_SALT} \
+    BLA_INTENSITY=${BLA_INTENSITY}
+RUN npm run build:hardened \
+    && find .next -name "*.map" -delete
 
 FROM node:22-alpine AS runtime
 WORKDIR /app

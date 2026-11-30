@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { memo, startTransition, useCallback, useMemo } from "react";
 import {
   Bell,
   Building,
@@ -21,21 +21,82 @@ import { cn } from "@/lib/utils";
 import { allNavItems, pageTitles } from "@/lib/nav";
 import { useI18n } from "@/lib/i18n/provider";
 import { useTheme } from "@/lib/theme";
-import { useAppStore } from "@/lib/store";
+import { useAppActions, useAppSelector } from "@/lib/store";
 import { relativeTime } from "@/lib/format";
 import { Badge, Kbd } from "@/components/ui/primitives";
 import { Dropdown, DropdownItem } from "@/components/ui/overlay";
 
-export function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
+function NotificationsPanel({ close }: { close: () => void }) {
+  const router = useRouter();
+  const { t } = useI18n();
+  const notifications = useAppSelector((s) => s.notifications);
+  const { markAllNotificationsRead, markNotificationRead } = useAppActions();
+
+  return (
+    <div>
+      <div className="flex items-center justify-between border-b border-border px-3 py-2">
+        <span className="text-[11.5px] font-medium">{t("shell.notifications")}</span>
+        <button
+          onClick={() => markAllNotificationsRead()}
+          className="inline-flex items-center gap-1 text-[10.5px] text-muted transition-colors hover:text-foreground"
+        >
+          <CheckCheck className="size-3" /> Mark all read
+        </button>
+      </div>
+      <div className="max-h-[320px] overflow-y-auto">
+        {notifications.slice(0, 6).map((item) => (
+          <button
+            key={item.id}
+            onClick={() => {
+              markNotificationRead(item.id);
+              close();
+              startTransition(() => router.push(item.href));
+            }}
+            className="flex w-full items-start gap-2.5 border-b border-border/60 px-3 py-2.5 text-left transition-colors last:border-0 hover:bg-surface-2"
+          >
+            <span
+              className={cn(
+                "mt-1 size-1.5 shrink-0 rounded-full",
+                item.level === "critical"
+                  ? "bg-danger"
+                  : item.level === "warning"
+                    ? "bg-warning"
+                    : item.level === "success"
+                      ? "bg-success"
+                      : "bg-primary",
+                item.read && "opacity-30",
+              )}
+            />
+            <span className="min-w-0 flex-1">
+              <span className={cn("block truncate text-[11.5px] leading-4", item.read ? "text-muted" : "font-medium text-foreground")}>
+                {item.title}
+              </span>
+              <span className="mt-0.5 line-clamp-2 block text-[10.5px] leading-4 text-muted-2">
+                {item.body}
+              </span>
+              <span className="mt-1 block text-[9.5px] text-muted-2">{relativeTime(item.at)}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <Link
+        href="/notifications"
+        onClick={close}
+        className="block border-t border-border px-3 py-2 text-center text-[11px] text-primary hover:bg-surface-2"
+      >
+        View all notifications
+      </Link>
+    </div>
+  );
+}
+
+export const Topbar = memo(function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
   const { t, locale, setLocale } = useI18n();
   const { theme, setTheme } = useTheme();
-  const { notifications, markAllNotificationsRead, markNotificationRead, approvals } = useAppStore();
-  const [notifOpen, setNotifOpen] = useState(false);
-
-  const unread = notifications.filter((n) => !n.read).length;
-  const pending = approvals.filter((a) => a.status === "pending").length;
+  const unread = useAppSelector((s) => s.notifications.reduce((n, item) => n + (item.read ? 0 : 1), 0));
+  const pending = useAppSelector((s) => s.approvals.reduce((n, a) => n + (a.status === "pending" ? 1 : 0), 0));
 
   const current = useMemo(() => {
     const best = allNavItems
@@ -48,10 +109,16 @@ export function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
     return key ? { href: key, labelKey: pageTitles[key], icon: Building } : null;
   }, [pathname]);
 
-  const openPalette = () => window.dispatchEvent(new CustomEvent("oqvian:palette"));
+  const openPalette = useCallback(() => window.dispatchEvent(new CustomEvent("oqvian:palette")), []);
+  const navigateTo = useCallback(
+    (href: string) => {
+      startTransition(() => router.push(href));
+    },
+    [router],
+  );
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/85 px-3 backdrop-blur-xl lg:px-5">
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 glass glass-flat px-3 lg:px-5">
       <button
         onClick={onOpenMobile}
         className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-foreground lg:hidden"
@@ -61,8 +128,6 @@ export function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
       </button>
 
       <div className="hidden min-w-0 items-center gap-2 md:flex">
-        <span className="text-[11px] text-muted-2">{t("shell.demo")}</span>
-        <span className="text-muted-2">/</span>
         <span className="truncate text-[12.5px] font-medium text-foreground">
           {current ? t(current.labelKey) : "Workspace"}
         </span>
@@ -83,11 +148,6 @@ export function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
       </button>
 
       <div className="flex items-center gap-1 sm:gap-1.5">
-        <Badge tone="outline" className="hidden xl:inline-flex">
-          <span className="size-1.5 rounded-full bg-warning" />
-          Demo data
-        </Badge>
-
         {/* language */}
         <div className="flex items-center rounded-md border border-border bg-surface p-0.5">
           {(["bn", "en"] as const).map((id) => (
@@ -95,7 +155,7 @@ export function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
               key={id}
               onClick={() => setLocale(id)}
               className={cn(
-                "rounded px-1.5 py-0.5 text-[10.5px] font-medium transition-colors",
+                "min-h-6 min-w-7 rounded px-2 py-1 text-[11px] font-medium transition-colors",
                 locale === id ? "bg-surface-3 text-foreground" : "text-muted-2 hover:text-foreground",
               )}
               aria-pressed={locale === id}
@@ -121,73 +181,17 @@ export function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
             <button
               className="relative rounded-md p-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
               aria-label={t("shell.notifications")}
-              onClick={() => setNotifOpen((v) => !v)}
             >
               <Bell className="size-4" />
               {unread > 0 && (
-                <span className="absolute right-1 top-1 flex size-3.5 items-center justify-center rounded-full bg-danger text-[8px] font-bold text-white">
+                <span className="absolute right-1 top-1 flex size-3.5 items-center justify-center rounded-full bg-danger text-[8px] font-medium text-white">
                   {unread > 9 ? "9+" : unread}
                 </span>
               )}
             </button>
           }
         >
-          {(close) => (
-            <div>
-              <div className="flex items-center justify-between border-b border-border px-3 py-2">
-                <span className="text-[11.5px] font-semibold">{t("shell.notifications")}</span>
-                <button
-                  onClick={() => markAllNotificationsRead()}
-                  className="inline-flex items-center gap-1 text-[10.5px] text-muted transition-colors hover:text-foreground"
-                >
-                  <CheckCheck className="size-3" /> Mark all read
-                </button>
-              </div>
-              <div className="max-h-[320px] overflow-y-auto">
-                {notifications.slice(0, 6).map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => {
-                      markNotificationRead(item.id);
-                      close();
-                      router.push(item.href);
-                    }}
-                    className="flex w-full items-start gap-2.5 border-b border-border/60 px-3 py-2.5 text-left transition-colors last:border-0 hover:bg-surface-2"
-                  >
-                    <span
-                      className={cn(
-                        "mt-1 size-1.5 shrink-0 rounded-full",
-                        item.level === "critical"
-                          ? "bg-danger"
-                          : item.level === "warning"
-                            ? "bg-warning"
-                            : item.level === "success"
-                              ? "bg-success"
-                              : "bg-primary",
-                        item.read && "opacity-30",
-                      )}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className={cn("block truncate text-[11.5px] leading-4", item.read ? "text-muted" : "font-medium text-foreground")}>
-                        {item.title}
-                      </span>
-                      <span className="mt-0.5 line-clamp-2 block text-[10.5px] leading-4 text-muted-2">
-                        {item.body}
-                      </span>
-                      <span className="mt-1 block text-[9.5px] text-muted-2">{relativeTime(item.at)}</span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <Link
-                href="/notifications"
-                onClick={close}
-                className="block border-t border-border px-3 py-2 text-center text-[11px] text-primary hover:bg-surface-2"
-              >
-                View all notifications
-              </Link>
-            </div>
-          )}
+          {(close) => <NotificationsPanel close={close} />}
         </Dropdown>
 
         {/* approvals shortcut */}
@@ -198,7 +202,7 @@ export function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
         >
           <Shield className="size-4" />
           {pending > 0 && (
-            <span className="absolute right-0.5 top-0.5 flex size-3.5 items-center justify-center rounded-full bg-primary text-[8px] font-bold text-primary-foreground">
+            <span className="absolute right-0.5 top-0.5 flex size-3.5 items-center justify-center rounded-full bg-primary text-[8px] font-medium text-primary-foreground">
               {pending}
             </span>
           )}
@@ -209,7 +213,7 @@ export function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
           align="end"
           trigger={
             <button className="ml-0.5 flex items-center gap-2 rounded-full border border-border bg-surface p-0.5 pr-2 transition-colors hover:border-border-strong">
-              <span className="flex size-6 items-center justify-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary">
+              <span className="flex size-6 items-center justify-center rounded-full bg-primary/15 text-[10px] font-medium text-primary">
                 AR
               </span>
               <span className="hidden text-[11.5px] font-medium text-foreground sm:block">
@@ -228,21 +232,21 @@ export function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
                 </Badge>
               </div>
               <div className="p-1">
-                <DropdownItem icon={<Settings className="size-3.5" />} onClick={() => { close(); router.push("/settings"); }}>
+                <DropdownItem icon={<Settings className="size-3.5" />} onClick={() => { close(); navigateTo("/settings"); }}>
                   {t("nav.settings")}
                 </DropdownItem>
-                <DropdownItem icon={<Users className="size-3.5" />} onClick={() => { close(); router.push("/team"); }}>
+                <DropdownItem icon={<Users className="size-3.5" />} onClick={() => { close(); navigateTo("/team"); }}>
                   {t("nav.team")}
                 </DropdownItem>
-                <DropdownItem icon={<Shield className="size-3.5" />} onClick={() => { close(); router.push("/security"); }}>
+                <DropdownItem icon={<Shield className="size-3.5" />} onClick={() => { close(); navigateTo("/security"); }}>
                   {t("nav.security")}
                 </DropdownItem>
-                <DropdownItem icon={<Building className="size-3.5" />} onClick={() => { close(); router.push("/admin"); }}>
+                <DropdownItem icon={<Building className="size-3.5" />} onClick={() => { close(); navigateTo("/admin"); }}>
                   {t("nav.admin")}
                 </DropdownItem>
               </div>
               <div className="border-t border-border p-1">
-                <DropdownItem icon={<LogOut className="size-3.5" />} danger onClick={() => { close(); router.push("/login"); }}>
+                <DropdownItem icon={<LogOut className="size-3.5" />} danger onClick={() => { close(); navigateTo("/login"); }}>
                   {t("shell.signOut")}
                 </DropdownItem>
               </div>
@@ -252,4 +256,4 @@ export function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
       </div>
     </header>
   );
-}
+});

@@ -193,8 +193,8 @@ export default function AutomationHistoryPage() {
           <Card key={item.label} className="flex items-center gap-3 p-3.5">
             <span className="flex size-9 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted">{item.icon}</span>
             <div>
-              <p className="text-[10.5px] uppercase tracking-[0.07em] text-muted-2">{item.label}</p>
-              <p className="text-[18px] font-semibold tabular">{item.value}</p>
+              <p className="text-[10.5px] text-muted-2">{item.label}</p>
+              <p className="text-[18px] font-medium tabular">{item.value}</p>
             </div>
           </Card>
         ))}
@@ -261,15 +261,15 @@ export default function AutomationHistoryPage() {
 
             <div className="grid grid-cols-2 gap-3 text-[11.5px] sm:grid-cols-3">
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Duration</p>
+                <p className="text-[10px] text-muted-2">Duration</p>
                 <p className="mt-0.5 font-medium tabular">{active.durationSec ? formatDuration(active.durationSec) : "Running"}</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Trigger</p>
+                <p className="text-[10px] text-muted-2">Trigger</p>
                 <p className="mt-0.5 font-medium">{active.trigger}</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Outcome</p>
+                <p className="text-[10px] text-muted-2">Outcome</p>
                 <p className="mt-0.5 font-medium capitalize">{active.status}</p>
               </div>
             </div>
@@ -284,7 +284,7 @@ export default function AutomationHistoryPage() {
             )}
 
             <div>
-              <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.07em] text-muted-2">Steps executed</p>
+              <p className="mb-2 text-[11px] font-medium text-muted-2">Steps executed</p>
               <ol className="space-y-2">
                 {(workflowsSeed.find((workflow) => workflow.id === active.workflowId)?.steps ?? []).map((step, index) => {
                   const failedHere = active.failedStep?.includes(step.agent);

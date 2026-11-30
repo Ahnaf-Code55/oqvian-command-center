@@ -1,27 +1,14 @@
 "use client";
 
-import { useId } from "react";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import dynamic from "next/dynamic";
+import { memo, startTransition, useEffect, useId, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
-
-// Recharts accepts any row shape; keeping this loose lets domain interfaces pass through.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Datum = Record<string, any>;
+import type {
+  AreaTrendProps,
+  DonutSplitProps,
+  LineTrendProps,
+  MultiBarProps,
+} from "./recharts-impl";
 
 export interface Series {
   key: string;
@@ -29,252 +16,125 @@ export interface Series {
   color?: string;
 }
 
-const PALETTE = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
+const DynamicAreaTrend = dynamic(
+  () => import("./recharts-impl").then((m) => m.AreaTrendImpl),
+  { ssr: false },
+);
+const DynamicMultiBar = dynamic(
+  () => import("./recharts-impl").then((m) => m.MultiBarImpl),
+  { ssr: false },
+);
+const DynamicLineTrend = dynamic(
+  () => import("./recharts-impl").then((m) => m.LineTrendImpl),
+  { ssr: false },
+);
+const DynamicDonutSplit = dynamic(
+  () => import("./recharts-impl").then((m) => m.DonutSplitImpl),
+  { ssr: false },
+);
 
-const axis = {
-  tick: { fill: "var(--muted-2)", fontSize: 10 },
-  axisLine: false as const,
-  tickLine: false as const,
-};
-
-function ChartTip({
-  active,
-  payload,
-  label,
-  fmt,
-}: {
-  active?: boolean;
-  payload?: { name?: string; value?: number | string; color?: string; dataKey?: string }[];
-  label?: string | number;
-  fmt?: (value: number, key: string) => string;
-}) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="rounded-lg border border-border bg-surface px-2.5 py-2 shadow-[var(--shadow-pop)]">
-      {label !== undefined && (
-        <p className="mb-1 text-[10.5px] font-medium text-muted-2">{label}</p>
-      )}
-      <div className="space-y-0.5">
-        {payload.map((entry, index) => {
-          const value = typeof entry.value === "number" ? entry.value : Number(entry.value ?? 0);
-          return (
-            <div key={`${entry.dataKey}-${index}`} className="flex items-center gap-2 text-[11px]">
-              <span className="size-1.5 rounded-full" style={{ background: entry.color }} />
-              <span className="text-muted">{entry.name}</span>
-              <span className="ml-auto font-medium tabular text-foreground">
-                {fmt ? fmt(value, String(entry.dataKey)) : value.toLocaleString("en-IN")}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
+/**
+ * Defer heavy Recharts chart initialization by one animation frame so the route's
+ * heading, KPIs and layout commit and paint immediately on navigation.
+ */
+function useDeferredChart() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const raf = requestAnimationFrame(() => {
+      if (!cancelled) startTransition(() => setReady(true));
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+  return ready;
 }
 
 /* ------------------------------------------------------------- area trend */
-export function AreaTrend({
-  data,
-  xKey,
-  series,
-  height = 240,
-  stacked,
-  fmt,
-}: {
-  data: readonly any[];
-  xKey: string;
-  series: Series[];
-  height?: number;
-  stacked?: boolean;
-  fmt?: (value: number, key: string) => string;
-}) {
-  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
-  return (
-    <div style={{ height }} className="w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-          <defs>
-            {series.map((item, index) => (
-              <linearGradient key={item.key} id={`${uid}-g${index}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={item.color ?? PALETTE[index % PALETTE.length]} stopOpacity={0.32} />
-                <stop offset="100%" stopColor={item.color ?? PALETTE[index % PALETTE.length]} stopOpacity={0.02} />
-              </linearGradient>
-            ))}
-          </defs>
-          <CartesianGrid stroke="var(--border)" strokeDasharray="3 4" vertical={false} />
-          <XAxis dataKey={xKey} {...axis} minTickGap={18} />
-          <YAxis {...axis} width={54} tickFormatter={(value: number) => (value >= 1000 ? `${Math.round(value / 1000)}k` : String(value))} />
-          <Tooltip
-            cursor={{ stroke: "var(--border-strong)", strokeDasharray: "3 3" }}
-            content={<ChartTip fmt={fmt} />}
-          />
-          {series.map((item, index) => (
-            <Area
-              key={item.key}
-              type="monotone"
-              dataKey={item.key}
-              name={item.label}
-              stackId={stacked ? "a" : undefined}
-              stroke={item.color ?? PALETTE[index % PALETTE.length]}
-              strokeWidth={1.8}
-              fill={`url(#${uid}-g${index})`}
-              activeDot={{ r: 3, strokeWidth: 0 }}
-            />
-          ))}
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
-  );
-}
+export const AreaTrend = memo(function AreaTrend(props: AreaTrendProps) {
+  const ready = useDeferredChart();
+  const height = props.height ?? 240;
+  if (!ready) return <div style={{ height }} className="w-full" />;
+  return <DynamicAreaTrend {...props} />;
+});
 
 /* --------------------------------------------------------------- bar chart */
-export function MultiBar({
-  data,
-  xKey,
-  series,
-  height = 240,
-  stacked,
-  fmt,
-  horizontal,
-}: {
-  data: readonly any[];
-  xKey: string;
-  series: Series[];
-  height?: number;
-  stacked?: boolean;
-  fmt?: (value: number, key: string) => string;
-  horizontal?: boolean;
-}) {
-  return (
-    <div style={{ height }} className="w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart
-          data={data}
-          layout={horizontal ? "vertical" : "horizontal"}
-          margin={{ top: 8, right: 12, left: horizontal ? 4 : -18, bottom: 0 }}
-          barGap={3}
-        >
-          <CartesianGrid stroke="var(--border)" strokeDasharray="3 4" vertical={horizontal} horizontal={!horizontal} />
-          {horizontal ? (
-            <>
-              <XAxis type="number" {...axis} />
-              <YAxis type="category" dataKey={xKey} {...axis} width={92} />
-            </>
-          ) : (
-            <>
-              <XAxis dataKey={xKey} {...axis} minTickGap={16} />
-              <YAxis {...axis} width={52} tickFormatter={(value: number) => (value >= 1000 ? `${Math.round(value / 1000)}k` : String(value))} />
-            </>
-          )}
-          <Tooltip
-            cursor={{ fill: "var(--surface-2)" }}
-            content={<ChartTip fmt={fmt} />}
-          />
-          {series.map((item, index) => (
-            <Bar
-              key={item.key}
-              dataKey={item.key}
-              name={item.label}
-              stackId={stacked ? "a" : undefined}
-              fill={item.color ?? PALETTE[index % PALETTE.length]}
-              radius={horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0]}
-              maxBarSize={horizontal ? 14 : 26}
-            />
-          ))}
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
-  );
-}
+export const MultiBar = memo(function MultiBar(props: MultiBarProps) {
+  const ready = useDeferredChart();
+  const height = props.height ?? 240;
+  if (!ready) return <div style={{ height }} className="w-full" />;
+  return <DynamicMultiBar {...props} />;
+});
 
 /* ------------------------------------------------------------- line trend */
-export function LineTrend({
-  data,
-  xKey,
-  series,
-  height = 220,
-  fmt,
-}: {
-  data: readonly any[];
-  xKey: string;
-  series: Series[];
-  height?: number;
-  fmt?: (value: number, key: string) => string;
-}) {
-  return (
-    <div style={{ height }} className="w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 8, right: 10, left: -18, bottom: 0 }}>
-          <CartesianGrid stroke="var(--border)" strokeDasharray="3 4" vertical={false} />
-          <XAxis dataKey={xKey} {...axis} minTickGap={18} />
-          <YAxis {...axis} width={52} tickFormatter={(value: number) => (value >= 1000 ? `${Math.round(value / 1000)}k` : String(value))} />
-          <Tooltip content={<ChartTip fmt={fmt} />} />
-          {series.map((item, index) => (
-            <Line
-              key={item.key}
-              type="monotone"
-              dataKey={item.key}
-              name={item.label}
-              stroke={item.color ?? PALETTE[index % PALETTE.length]}
-              strokeWidth={1.8}
-              dot={false}
-              activeDot={{ r: 3, strokeWidth: 0 }}
-            />
-          ))}
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
-  );
-}
+export const LineTrend = memo(function LineTrend(props: LineTrendProps) {
+  const ready = useDeferredChart();
+  const height = props.height ?? 220;
+  if (!ready) return <div style={{ height }} className="w-full" />;
+  return <DynamicLineTrend {...props} />;
+});
 
 /* ------------------------------------------------------------------ donut */
-export function DonutSplit({
-  data,
-  height = 210,
-  centerLabel,
-  centerValue,
-  fmt,
-}: {
-  data: { name: string; value: number; color?: string }[];
-  height?: number;
-  centerLabel?: string;
-  centerValue?: string;
-  fmt?: (value: number) => string;
-}) {
-  const total = data.reduce((sum, item) => sum + item.value, 0);
-  return (
-    <div className="relative" style={{ height }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <PieChart>
-          <Pie
-            data={data}
-            dataKey="value"
-            nameKey="name"
-            innerRadius="62%"
-            outerRadius="88%"
-            paddingAngle={2}
-            stroke="none"
-          >
-            {data.map((item, index) => (
-              <Cell key={item.name} fill={item.color ?? PALETTE[index % PALETTE.length]} />
-            ))}
-          </Pie>
-          <Tooltip content={<ChartTip fmt={(_value, _key) => (fmt ? fmt(_value) : `${_value}`)} />} />
-        </PieChart>
-      </ResponsiveContainer>
-      {(centerLabel || centerValue) && (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          {centerValue && <span className="text-[18px] font-semibold tabular text-foreground">{centerValue}</span>}
-          {centerLabel && <span className="mt-0.5 text-[10px] uppercase tracking-[0.1em] text-muted-2">{centerLabel}</span>}
-        </div>
-      )}
-      <span className="sr-only">{`${total} total across ${data.length} categories`}</span>
-    </div>
-  );
-}
+export const DonutSplit = memo(function DonutSplit(props: DonutSplitProps) {
+  const ready = useDeferredChart();
+  const height = props.height ?? 210;
+  if (!ready) {
+    return (
+      <div className="relative" style={{ height }}>
+        {(props.centerLabel || props.centerValue) && (
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+            {props.centerValue && <span className="text-[18px] font-medium tabular text-foreground">{props.centerValue}</span>}
+            {props.centerLabel && <span className="mt-0.5 text-[10px] text-muted-2">{props.centerLabel}</span>}
+          </div>
+        )}
+      </div>
+    );
+  }
+  return <DynamicDonutSplit {...props} />;
+});
 
 /* -------------------------------------------------------------- sparkline */
-export function Sparkline({
+function buildSparkPaths(values: number[]) {
+  if (values.length < 2) return null;
+  let min = values[0];
+  let max = values[0];
+  for (let i = 1; i < values.length; i++) {
+    if (values[i] < min) min = values[i];
+    if (values[i] > max) max = values[i];
+  }
+  const span = max - min || 1;
+  const W = 100;
+  const H = 40;
+  const padTop = 3;
+  const padBottom = 3;
+  const usableH = H - padTop - padBottom;
+  const step = W / (values.length - 1);
+
+  const pts = values.map((v, i) => ({
+    x: i * step,
+    y: padTop + (1 - (v - min) / span) * usableH,
+  }));
+
+  let line = `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = Math.max(padTop, Math.min(H - padBottom, p1.y + (p2.y - p0.y) / 6));
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = Math.max(padTop, Math.min(H - padBottom, p2.y - (p3.y - p1.y) / 6));
+    line += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+  }
+
+  const area = `${line} L ${W} ${H} L 0 ${H} Z`;
+  return { line, area };
+}
+
+export const Sparkline = memo(function Sparkline({
   data,
   color = "var(--chart-1)",
   height = 36,
@@ -284,23 +144,36 @@ export function Sparkline({
   height?: number;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const rows = data.map((value, index) => ({ index, value }));
+  const paths = useMemo(() => buildSparkPaths(data), [data]);
+  if (!paths) return <div style={{ height }} className="w-full" />;
   return (
     <div style={{ height }} className="w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={rows} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
-          <defs>
-            <linearGradient id={`${uid}-sp`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={color} stopOpacity={0.35} />
-              <stop offset="100%" stopColor={color} stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <Area type="monotone" dataKey="value" stroke={color} strokeWidth={1.5} fill={`url(#${uid}-sp)`} isAnimationActive={false} />
-        </AreaChart>
-      </ResponsiveContainer>
+      <svg
+        viewBox="0 0 100 40"
+        preserveAspectRatio="none"
+        className="block h-full w-full"
+        aria-hidden
+      >
+        <defs>
+          <linearGradient id={`${uid}-sp`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity={0.35} />
+            <stop offset="100%" stopColor={color} stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <path d={paths.area} fill={`url(#${uid}-sp)`} />
+        <path
+          d={paths.line}
+          fill="none"
+          stroke={color}
+          strokeWidth={1.5}
+          vectorEffect="non-scaling-stroke"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
     </div>
   );
-}
+});
 
 /* ----------------------------------------------------------------- funnel */
 export function FunnelSteps({
@@ -442,8 +315,8 @@ export function RadialScore({
       aria-label={`${label ?? "Score"}: ${clamped} out of 100`}
     >
       <div className="absolute inset-[6px] flex flex-col items-center justify-center rounded-full bg-card">
-        <span className="text-[16px] font-semibold tabular text-foreground">{clamped}</span>
-        {label && <span className="text-[9px] uppercase tracking-[0.08em] text-muted-2">{label}</span>}
+        <span className="text-[16px] font-medium tabular text-foreground">{clamped}</span>
+        {label && <span className="text-[9px] text-muted-2">{label}</span>}
       </div>
     </div>
   );

@@ -58,7 +58,7 @@ export default function PipelinePage() {
     const next = boardStages[index + direction];
     if (!next) return;
     moveLead(lead.id, next);
-    push({ title: `${lead.name} → ${leadStageLabels[next]}`, description: "Stage updated in the demo pipeline.", variant: "success" });
+    push({ title: `${lead.name} → ${leadStageLabels[next]}`, description: "Stage updated.", variant: "success" });
   };
 
   const columns: Column<Lead>[] = [
@@ -156,7 +156,7 @@ export default function PipelinePage() {
               >
                 <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
                   <div className="min-w-0">
-                    <p className="truncate text-[11.5px] font-semibold">{leadStageLabels[stage]}</p>
+                    <p className="truncate text-[11.5px] font-medium">{leadStageLabels[stage]}</p>
                     <p className="text-[10px] text-muted-2">{formatBdt(value, { compact: true })}</p>
                   </div>
                   <Badge tone="outline" className="px-1.5 text-[10px]">{items.length}</Badge>
@@ -254,7 +254,7 @@ export default function PipelinePage() {
         <Card>
           <CardHeader compact title="Bottleneck" subtitle="Where deals sit longest." />
           <CardBody className="pt-3">
-            <p className="text-[20px] font-semibold">11.2 days</p>
+            <p className="text-[20px] font-medium">11.2 days</p>
             <p className="mt-0.5 text-[10.5px] text-muted-2">Proposal → Won is the slowest transition.</p>
             <Button
               size="xs"

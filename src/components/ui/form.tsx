@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox as FrostedCheckbox, Switch as FrostedSwitch } from "frosted-ui";
 import { forwardRef, useId } from "react";
 import type {
   InputHTMLAttributes,
@@ -122,27 +123,7 @@ export function Switch({
   label?: ReactNode;
   description?: string;
 }) {
-  const control = (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      disabled={disabled}
-      onClick={() => onCheckedChange(!checked)}
-      className={cn(
-        "relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full border transition-colors duration-200 disabled:opacity-40",
-        checked ? "border-primary bg-primary" : "border-border-strong bg-surface-3",
-      )}
-    >
-      <span
-        className={cn(
-          "block size-3 rounded-full bg-white shadow-sm transition-transform duration-200",
-          checked ? "translate-x-[15px]" : "translate-x-[2px]",
-          checked && "dark:bg-[#07101f]",
-        )}
-      />
-    </button>
-  );
+  const control = <FrostedSwitch checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} size="1" />;
 
   if (!label) return control;
 
@@ -170,26 +151,11 @@ export function Checkbox({
 }) {
   return (
     <label className="inline-flex cursor-pointer items-center gap-2 text-[12.5px] text-foreground">
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={indeterminate ? "mixed" : checked}
-        onClick={() => onCheckedChange(!checked)}
-        className={cn(
-          "flex size-3.5 items-center justify-center rounded-[4px] border transition-colors",
-          checked || indeterminate
-            ? "border-primary bg-primary text-primary-foreground"
-            : "border-border-strong bg-surface",
-        )}
-      >
-        {indeterminate ? (
-          <span className="h-[1.5px] w-2 rounded bg-current" />
-        ) : checked ? (
-          <svg viewBox="0 0 10 8" className="size-2.5" fill="none">
-            <path d="M1 4L3.6 6.6L9 1.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-          </svg>
-        ) : null}
-      </button>
+      <FrostedCheckbox
+        checked={indeterminate ? "indeterminate" : checked}
+        onCheckedChange={(v) => onCheckedChange(v === true)}
+        size="1"
+      />
       {label}
     </label>
   );

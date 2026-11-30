@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -18,7 +18,7 @@ import { Badge, Button, Progress } from "@/components/ui/primitives";
 import { SearchInput, Select, Switch } from "@/components/ui/form";
 import { Modal, Sheet } from "@/components/ui/overlay";
 import { DataTable, type Column } from "@/components/ui/table";
-import { useAppStore, useToast } from "@/lib/store";
+import { useAppActions, useAppSelector, useToast } from "@/lib/store";
 import { departments } from "@/lib/data/agents";
 import { auditLog } from "@/lib/data/metrics";
 import { relativeTime } from "@/lib/format";
@@ -62,15 +62,87 @@ function seedAllowed(agent: Agent, capability: CapabilityId): boolean {
   return true;
 }
 
+const AUDIT_COLUMNS: Column<{ id: string; agent: string; text: string; at: string }>[] = [
+  {
+    id: "text",
+    header: "Change",
+    cell: (row) => (
+      <div>
+        <p className="text-[12px]">{row.text}</p>
+        <p className="text-[10.5px] text-muted-2">{row.agent}</p>
+      </div>
+    ),
+    accessor: (row) => row.text,
+  },
+  { id: "at", header: "When", width: "110px", align: "right", cell: (row) => <span className="text-[11px] text-muted-2">{relativeTime(row.at)}</span>, accessor: (row) => row.at },
+];
+
+const PermissionMatrixRow = memo(function PermissionMatrixRow({
+  agent,
+  rowBits,
+  onSelect,
+  onToggle,
+}: {
+  agent: Agent;
+  rowBits: number;
+  onSelect: (agent: Agent) => void;
+  onToggle: (agent: Agent, capability: (typeof capabilities)[number]) => void;
+}) {
+  return (
+    <tr className="border-b border-border/60 last:border-0 hover:bg-surface-2/40">
+      <td className="px-4 py-1.5">
+        <button onClick={() => onSelect(agent)} className="group flex items-center gap-2 text-left">
+          <span className="flex size-6 items-center justify-center rounded-md border border-border bg-surface-2 text-muted">
+            <Bot className="size-3.5" />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-[12px] font-medium group-hover:text-primary">{agent.name}</span>
+            <span className="block truncate text-[10px] text-muted-2">{agent.role}</span>
+          </span>
+        </button>
+      </td>
+      <td className="px-3 py-1.5">
+        <Badge tone={autonomyMeta[agent.autonomy].tone}>{autonomyMeta[agent.autonomy].label}</Badge>
+      </td>
+      {capabilities.map((capability, bitIndex) => {
+        const allowed = Boolean((rowBits >> bitIndex) & 1);
+        return (
+          <td key={capability.id} className="px-1 py-1.5 text-center">
+            <button
+              onClick={() => onToggle(agent, capability)}
+              aria-label={`${allowed ? "Revoke" : "Grant"} ${capability.label} for ${agent.name}`}
+              aria-pressed={allowed}
+              className={cn(
+                "mx-auto flex size-6 items-center justify-center rounded-md border transition-colors",
+                allowed
+                  ? capability.risk === "high"
+                    ? "border-warning/30 bg-warning-soft text-warning hover:bg-warning/20"
+                    : "border-success/25 bg-success-soft text-success hover:bg-success/15"
+                  : "border-border bg-surface-2 text-muted-2 hover:border-border-strong hover:text-foreground",
+              )}
+            >
+              {allowed ? <Check className="size-3" /> : <X className="size-3" />}
+            </button>
+          </td>
+        );
+      })}
+    </tr>
+  );
+});
+
 export default function AgentPermissionsPage() {
-  const { agents, autonomy, setAutonomy, setAgentAutonomy, setAgentApproval, emergencyStopped } = useAppStore();
+  const agents = useAppSelector((s) => s.agents);
+  const autonomy = useAppSelector((s) => s.autonomy);
+  const emergencyStopped = useAppSelector((s) => s.emergencyStopped);
+  const { setAgentAutonomy, setAgentApproval } = useAppActions();
   const { push } = useToast();
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [dept, setDept] = useState("all");
   const [selected, setSelected] = useState<Agent | null>(null);
   const [simOpen, setSimOpen] = useState(false);
   const [sim, setSim] = useState({ agent: agents[0]?.slug ?? "", capability: "spend" as CapabilityId });
-  const [changes, setChanges] = useState<{ id: string; agent: string; text: string; at: string }[]>([
+  const [changes, setChanges] = useState<{ id: string; agent: string; text: string; at: string }[]>(() => [
     { id: "PC-1", agent: "Campaign Optimization Agent", text: "Budget increase moved from autonomous to approval-required", at: new Date(Date.now() - 3 * 3600_000).toISOString() },
     { id: "PC-2", agent: "Outbound Calling Agent", text: "Outbound calling disabled pending provider verification", at: new Date(Date.now() - 26 * 3600_000).toISOString() },
     { id: "PC-3", agent: "Comment Management Agent", text: "Comment replies granted without per-message approval", at: new Date(Date.now() - 4 * 86_400_000).toISOString() },
@@ -87,58 +159,73 @@ export default function AgentPermissionsPage() {
   });
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     return agents.filter((agent) => {
       if (dept !== "all" && agent.department !== dept) return false;
       if (!q) return true;
       return agent.name.toLowerCase().includes(q) || agent.role.toLowerCase().includes(q);
     });
-  }, [agents, query, dept]);
+  }, [agents, deferredQuery, dept]);
 
-  const toggle = (agent: Agent, capability: (typeof capabilities)[number]) => {
+  const toggle = useCallback((agent: Agent, capability: (typeof capabilities)[number]) => {
     const key = `${agent.slug}:${capability.id}`;
-    const next = !matrix[key];
-    if (next && !agent.enabled) {
-      push({ title: "Agent is paused", description: "Enable the agent before granting capabilities.", variant: "warning" });
-      return;
-    }
-    if (next && capability.risk === "high" && agent.autonomy !== "autonomous") {
+    setMatrix((prev) => {
+      const next = !prev[key];
+      if (next && !agent.enabled) {
+        push({ title: "Agent is paused", description: "Enable the agent before granting capabilities.", variant: "warning" });
+        return prev;
+      }
+      if (next && capability.risk === "high" && agent.autonomy !== "autonomous") {
+        push({
+          title: "High-risk capability needs an autonomy upgrade",
+          description: `${agent.name} is set to "${autonomyMeta[agent.autonomy].label}". Set it to Autonomous first.`,
+          variant: "warning",
+        });
+        return prev;
+      }
+      setChanges((prevChanges) => [
+        {
+          id: `PC-${Math.random().toString(36).slice(2, 7)}`,
+          agent: agent.name,
+          text: `${capability.label} ${next ? "granted" : "revoked"}`,
+          at: new Date().toISOString(),
+        },
+        ...prevChanges,
+      ]);
       push({
-        title: "High-risk capability needs an autonomy upgrade",
-        description: `${agent.name} is set to "${autonomyMeta[agent.autonomy].label}". Set it to Autonomous first.`,
-        variant: "warning",
+        title: next ? "Capability granted" : "Capability revoked",
+        description: `${agent.name} · ${capability.label}. Recorded in the audit log.`,
+        variant: next ? "success" : "info",
       });
-      return;
-    }
-    setMatrix((prev) => ({ ...prev, [key]: next }));
-    setChanges((prev) => [
-      {
-        id: `PC-${Math.random().toString(36).slice(2, 7)}`,
-        agent: agent.name,
-        text: `${capability.label} ${next ? "granted" : "revoked"}`,
-        at: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
-    push({
-      title: next ? "Capability granted" : "Capability revoked",
-      description: `${agent.name} · ${capability.label}. Recorded in the audit log.`,
-      variant: next ? "success" : "info",
+      return { ...prev, [key]: next };
     });
-  };
+  }, [push]);
 
-  const autonomyCounts = (["readonly", "recommend", "approve", "autonomous"] as Autonomy[]).map((level) => ({
-    level,
-    count: agents.filter((agent) => agent.autonomy === level).length,
-  }));
+  const autonomyCounts = useMemo(
+    () =>
+      (["readonly", "recommend", "approve", "autonomous"] as Autonomy[]).map((level) => ({
+        level,
+        count: agents.filter((agent) => agent.autonomy === level).length,
+      })),
+    [agents],
+  );
 
-  const granted = Object.values(matrix).filter(Boolean).length;
-  const highRiskGranted = capabilities
-    .filter((capability) => capability.risk === "high")
-    .reduce((sum, capability) => sum + agents.filter((agent) => matrix[`${agent.slug}:${capability.id}`]).length, 0);
+  const { granted, highRiskGranted } = useMemo(() => {
+    let totalGranted = 0;
+    let totalHigh = 0;
+    for (const agent of agents) {
+      for (const capability of capabilities) {
+        if (matrix[`${agent.slug}:${capability.id}`]) {
+          totalGranted++;
+          if (capability.risk === "high") totalHigh++;
+        }
+      }
+    }
+    return { granted: totalGranted, highRiskGranted: totalHigh };
+  }, [agents, matrix]);
 
-  const simAgent = agents.find((agent) => agent.slug === sim.agent);
-  const simCapability = capabilities.find((capability) => capability.id === sim.capability)!;
+  const simAgent = useMemo(() => agents.find((agent) => agent.slug === sim.agent), [agents, sim.agent]);
+  const simCapability = useMemo(() => capabilities.find((capability) => capability.id === sim.capability)!, [sim.capability]);
   const simVerdict = useMemo(() => {
     if (!simAgent) return { allowed: false, reasons: ["No agent selected"] };
     if (emergencyStopped) return { allowed: false, reasons: ["Emergency stop is engaged", "All actions are halted at the gateway"] };
@@ -150,21 +237,6 @@ export default function AgentPermissionsPage() {
     if (simCapability.id === "call" && !autonomy.outboundCallingEnabled) reasons.push("Outbound calling is disabled in guardrails");
     return { allowed: reasons.length === 0, reasons };
   }, [simAgent, simCapability, matrix, emergencyStopped, autonomy]);
-
-  const auditColumns: Column<(typeof changes)[number]>[] = [
-    {
-      id: "text",
-      header: "Change",
-      cell: (row) => (
-        <div>
-          <p className="text-[12px]">{row.text}</p>
-          <p className="text-[10.5px] text-muted-2">{row.agent}</p>
-        </div>
-      ),
-      accessor: (row) => row.text,
-    },
-    { id: "at", header: "When", width: "110px", align: "right", cell: (row) => <span className="text-[11px] text-muted-2">{relativeTime(row.at)}</span>, accessor: (row) => row.at },
-  ];
 
   return (
     <>
@@ -198,20 +270,20 @@ export default function AgentPermissionsPage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="p-4">
           <p className="text-[11px] font-medium text-muted">Capabilities granted</p>
-          <p className="mt-1.5 text-[22px] font-semibold tabular">{granted}</p>
+          <p className="mt-1.5 text-[22px] font-medium tabular">{granted}</p>
           <p className="mt-1 text-[10.5px] text-muted-2">of {agents.length * capabilities.length} possible pairs</p>
         </Card>
         <Card className="p-4">
           <p className="text-[11px] font-medium text-muted">High-risk grants</p>
           <div className="mt-1.5 flex items-end gap-2">
-            <p className={cn("text-[22px] font-semibold tabular", highRiskGranted > 6 ? "text-warning" : "")}>{highRiskGranted}</p>
+            <p className={cn("text-[22px] font-medium tabular", highRiskGranted > 6 ? "text-warning" : "")}>{highRiskGranted}</p>
             <Badge tone="warning">review quarterly</Badge>
           </div>
           <p className="mt-1 text-[10.5px] text-muted-2">Spend, refunds, outbound calls, data export</p>
         </Card>
         <Card className="p-4">
           <p className="text-[11px] font-medium text-muted">Agents on autonomous</p>
-          <p className="mt-1.5 text-[22px] font-semibold tabular">{autonomyCounts[3].count}</p>
+          <p className="mt-1.5 text-[22px] font-medium tabular">{autonomyCounts[3].count}</p>
           <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-surface-3">
             {autonomyCounts.map((item, index) => (
               <div
@@ -224,7 +296,7 @@ export default function AgentPermissionsPage() {
         </Card>
         <Card className="p-4">
           <p className="text-[11px] font-medium text-muted">Blocked by guardrails</p>
-          <p className="mt-1.5 text-[22px] font-semibold tabular">37</p>
+          <p className="mt-1.5 text-[22px] font-medium tabular">37</p>
           <p className="mt-1 text-[10.5px] text-muted-2">Attempts refused this month · all logged</p>
         </Card>
       </div>
@@ -246,7 +318,7 @@ export default function AgentPermissionsPage() {
               )}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-semibold">{autonomyMeta[item.level].label}</span>
+                <span className="text-[12px] font-medium">{autonomyMeta[item.level].label}</span>
                 <span className="text-[11px] tabular text-muted">{item.count}</span>
               </div>
               <p className="mt-1 text-[10.5px] leading-4 text-muted">{autonomyMeta[item.level].body}</p>
@@ -284,56 +356,31 @@ export default function AgentPermissionsPage() {
           <table className="w-full min-w-[900px] border-collapse">
             <thead>
               <tr className="border-b border-border bg-surface-2/40">
-                <th className="px-4 py-2.5 text-left text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted-2">Agent</th>
-                <th className="px-3 py-2.5 text-left text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted-2">Autonomy</th>
+                <th className="px-4 py-2.5 text-left text-[10.5px] font-medium text-muted-2">Agent</th>
+                <th className="px-3 py-2.5 text-left text-[10.5px] font-medium text-muted-2">Autonomy</th>
                 {capabilities.map((capability) => (
-                  <th key={capability.id} className="px-1 py-2.5 text-center text-[10.5px] font-medium uppercase tracking-[0.06em] text-muted-2" title={capability.note}>
+                  <th key={capability.id} className="px-1 py-2.5 text-center text-[10.5px] font-medium text-muted-2" title={capability.note}>
                     <span className={cn(capability.risk === "high" && "text-warning")}>{capability.short}</span>
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {filtered.map((agent) => (
-                <tr key={agent.slug} className="border-b border-border/60 last:border-0 hover:bg-surface-2/40">
-                  <td className="px-4 py-1.5">
-                    <button onClick={() => setSelected(agent)} className="group flex items-center gap-2 text-left">
-                      <span className="flex size-6 items-center justify-center rounded-md border border-border bg-surface-2 text-muted">
-                        <Bot className="size-3.5" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-[12px] font-medium group-hover:text-primary">{agent.name}</span>
-                        <span className="block truncate text-[10px] text-muted-2">{agent.role}</span>
-                      </span>
-                    </button>
-                  </td>
-                  <td className="px-3 py-1.5">
-                    <Badge tone={autonomyMeta[agent.autonomy].tone}>{autonomyMeta[agent.autonomy].label}</Badge>
-                  </td>
-                  {capabilities.map((capability) => {
-                    const allowed = matrix[`${agent.slug}:${capability.id}`];
-                    return (
-                      <td key={capability.id} className="px-1 py-1.5 text-center">
-                        <button
-                          onClick={() => toggle(agent, capability)}
-                          aria-label={`${allowed ? "Revoke" : "Grant"} ${capability.label} for ${agent.name}`}
-                          aria-pressed={allowed}
-                          className={cn(
-                            "mx-auto flex size-6 items-center justify-center rounded-md border transition-colors",
-                            allowed
-                              ? capability.risk === "high"
-                                ? "border-warning/30 bg-warning-soft text-warning hover:bg-warning/20"
-                                : "border-success/25 bg-success-soft text-success hover:bg-success/15"
-                              : "border-border bg-surface-2 text-muted-2 hover:border-border-strong hover:text-foreground",
-                          )}
-                        >
-                          {allowed ? <Check className="size-3" /> : <X className="size-3" />}
-                        </button>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
+              {filtered.map((agent) => {
+                let rowBits = 0;
+                for (let bitIndex = 0; bitIndex < capabilities.length; bitIndex++) {
+                  if (matrix[`${agent.slug}:${capabilities[bitIndex].id}`]) rowBits |= 1 << bitIndex;
+                }
+                return (
+                  <PermissionMatrixRow
+                    key={agent.slug}
+                    agent={agent}
+                    rowBits={rowBits}
+                    onSelect={setSelected}
+                    onToggle={toggle}
+                  />
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -347,10 +394,10 @@ export default function AgentPermissionsPage() {
         </div>
       </Card>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[1.4fr_1fr]">
-        <Card>
+      <div className="below-fold mt-4 grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+        <Card className="card-contain">
           <CardHeader title="Recent permission changes" subtitle="Every grant and revocation is attributed and immutable." icon={<ShieldCheck className="size-4" />} />
-          <DataTable data={changes} columns={auditColumns} pageSize={5} dense />
+          <DataTable data={changes} columns={AUDIT_COLUMNS} pageSize={5} dense />
         </Card>
         <Card>
           <CardHeader title="Guardrail health" subtitle="Three policies carry most of the safety load." icon={<TriangleExclamationPoint className="size-4" />} />
@@ -404,8 +451,8 @@ export default function AgentPermissionsPage() {
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3">
               <div>
-                <p className="text-[10.5px] uppercase tracking-[0.08em] text-muted-2">Current autonomy</p>
-                <p className="text-[13px] font-semibold">{autonomyMeta[selected.autonomy].label}</p>
+                <p className="text-[10.5px] text-muted-2">Current autonomy</p>
+                <p className="text-[13px] font-medium">{autonomyMeta[selected.autonomy].label}</p>
               </div>
               <RiskTag risk={selected.department === "advertising" || selected.department === "voice" ? "high" : "medium"} />
             </div>
@@ -520,7 +567,7 @@ export default function AgentPermissionsPage() {
           >
             <div className="flex items-center gap-2">
               {simVerdict.allowed ? <Check className="size-4 text-success" /> : <X className="size-4 text-danger" />}
-              <p className="text-[12.5px] font-semibold">{simVerdict.allowed ? "Allow" : "Deny"}</p>
+              <p className="text-[12.5px] font-medium">{simVerdict.allowed ? "Allow" : "Deny"}</p>
             </div>
             {simVerdict.allowed ? (
               <p className="mt-1 text-[11.5px] text-muted">

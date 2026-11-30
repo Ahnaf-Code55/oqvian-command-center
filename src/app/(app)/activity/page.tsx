@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { memo, startTransition, useDeferredValue, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Activity, ArrowRight, Pause, Play, Radio, Search } from "lucide-react";
 import { Card, CardHeader, PageHeader } from "@/components/ui/surface";
@@ -25,13 +25,52 @@ const pool: { agentName: string; agentSlug: string; department: ActivityEvent["d
   { agentName: "Campaign Analyst", agentSlug: "campaign-analyst", department: "advertising", action: "Read campaign insights", target: "CMP-903 · last 24 hours", href: "/ads/analytics" },
 ];
 
+const TODAY_SHORT = formatDate(new Date().toISOString(), { short: true });
+
+const ActivityEventRow = memo(function ActivityEventRow({ event }: { event: ActivityEvent }) {
+  return (
+    <li>
+      <Link href={event.href} className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-surface-2/50">
+        <span className="relative mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-surface">
+          <Activity className="size-3.5 text-muted-2" />
+          <span className="absolute -bottom-0.5 -right-0.5">
+            <StatusIcon status={event.status === "success" ? "success" : event.status === "failed" ? "failed" : event.status === "running" ? "queued" : "partial"} className="size-3 rounded-full bg-card" />
+          </span>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <span className="text-[12px] font-medium text-foreground">{event.agentName}</span>
+            <Badge tone="outline" className="capitalize">{event.department}</Badge>
+            {event.status === "awaiting_approval" && <Badge tone="accent">Awaiting approval</Badge>}
+            {event.status === "failed" && <Badge tone="danger">Failed</Badge>}
+          </span>
+          <span className="mt-0.5 block text-[11.5px] text-muted">{event.action}</span>
+          <span className="mt-0.5 block font-mono text-[10px] text-muted-2">{event.target}</span>
+        </span>
+        <span className="shrink-0 text-right">
+          <span className="block text-[10px] text-muted-2">{relativeTime(event.at)}</span>
+          <span className="block text-[9.5px] text-muted-2">{formatTime(event.at)}</span>
+        </span>
+        <ArrowRight className="mt-1 size-3.5 shrink-0 text-muted-2" />
+      </Link>
+    </li>
+  );
+});
+
 export default function ActivityPage() {
   const { push } = useToast();
   const [live, setLive] = useState(true);
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [department, setDepartment] = useState("all");
   const [status, setStatus] = useState<"all" | "success" | "failed" | "pending">("all");
   const [generated, setGenerated] = useState<ActivityEvent[]>([]);
+  const [showAll, setShowAll] = useState(false);
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => startTransition(() => setShowAll(true)));
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
   useEffect(() => {
     if (!live) return;
@@ -54,30 +93,32 @@ export default function ActivityPage() {
   }, [live]);
 
   const events = useMemo(() => {
-    const all = [...generated, ...activitySeed];
+    const q = deferredQuery.trim().toLowerCase();
+    const all = generated.length ? [...generated, ...activitySeed] : activitySeed;
     return all.filter((event) => {
       if (department !== "all" && event.department !== department) return false;
       if (status === "success" && event.status !== "success") return false;
       if (status === "failed" && event.status !== "failed") return false;
       if (status === "pending" && event.status === "success") return false;
-      if (query) {
+      if (q) {
         const text = `${event.agentName} ${event.action} ${event.target}`.toLowerCase();
-        if (!text.includes(query.toLowerCase())) return false;
+        if (!text.includes(q)) return false;
       }
       return true;
     });
-  }, [generated, department, status, query]);
+  }, [generated, department, status, deferredQuery]);
 
   const groups = useMemo(() => {
+    const visible = showAll ? events : events.slice(0, 8);
     const map = new Map<string, ActivityEvent[]>();
-    events.forEach((event) => {
+    visible.forEach((event) => {
       const key = formatDate(event.at, { short: true });
       const list = map.get(key) ?? [];
       list.push(event);
       map.set(key, list);
     });
     return [...map.entries()];
-  }, [events]);
+  }, [events, showAll]);
 
   return (
     <>
@@ -85,7 +126,7 @@ export default function ActivityPage() {
         eyebrow={
           <>
             <Radio className={cn("size-3 text-success", live && "live-dot")} />
-            {live ? "Streaming simulated events" : "Stream paused"}
+            {live ? "Streaming events" : "Stream paused"}
           </>
         }
         title="AI activity feed"
@@ -100,7 +141,7 @@ export default function ActivityPage() {
                 setLive((value) => !value);
                 push({
                   title: live ? "Live stream paused" : "Live stream resumed",
-                  description: live ? "New demo events stop arriving until you resume." : "Simulated events will arrive every 7 seconds.",
+                  description: live ? "New events stop arriving until you resume." : "Events will arrive every 7 seconds.",
                   variant: "info",
                 });
               }}
@@ -157,38 +198,14 @@ export default function ActivityPage() {
           {groups.map(([day, items]) => (
             <section key={day}>
               <header className="flex items-center justify-between bg-surface-2/40 px-4 py-1.5">
-                <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-muted-2">
-                  {day === formatDate(new Date().toISOString(), { short: true }) ? "Today" : day}
+                <span className="text-[10px] font-medium text-muted-2">
+                  {day === TODAY_SHORT ? "Today" : day}
                 </span>
                 <span className="text-[10px] text-muted-2">{items.length} events</span>
               </header>
               <ul>
                 {items.map((event) => (
-                  <li key={event.id}>
-                    <Link href={event.href} className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-surface-2/50">
-                      <span className="relative mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-surface">
-                        <Activity className="size-3.5 text-muted-2" />
-                        <span className="absolute -bottom-0.5 -right-0.5">
-                          <StatusIcon status={event.status === "success" ? "success" : event.status === "failed" ? "failed" : event.status === "running" ? "queued" : "partial"} className="size-3 rounded-full bg-card" />
-                        </span>
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                          <span className="text-[12px] font-medium text-foreground">{event.agentName}</span>
-                          <Badge tone="outline" className="capitalize">{event.department}</Badge>
-                          {event.status === "awaiting_approval" && <Badge tone="accent">Awaiting approval</Badge>}
-                          {event.status === "failed" && <Badge tone="danger">Failed</Badge>}
-                        </span>
-                        <span className="mt-0.5 block text-[11.5px] text-muted">{event.action}</span>
-                        <span className="mt-0.5 block font-mono text-[10px] text-muted-2">{event.target}</span>
-                      </span>
-                      <span className="shrink-0 text-right">
-                        <span className="block text-[10px] text-muted-2">{relativeTime(event.at)}</span>
-                        <span className="block text-[9.5px] text-muted-2">{formatTime(event.at)}</span>
-                      </span>
-                      <ArrowRight className="mt-1 size-3.5 shrink-0 text-muted-2" />
-                    </Link>
-                  </li>
+                  <ActivityEventRow key={event.id} event={event} />
                 ))}
               </ul>
             </section>
@@ -217,10 +234,10 @@ export default function ActivityPage() {
         ].map((stat) => (
           <Card key={stat.label} className="p-3.5">
             <div className="flex items-center justify-between">
-              <p className="text-[10.5px] uppercase tracking-[0.07em] text-muted-2">{stat.label}</p>
+              <p className="text-[10.5px] text-muted-2">{stat.label}</p>
               <SourceTag source="demo" />
             </div>
-            <p className="mt-1.5 text-[20px] font-semibold tabular">{stat.value}</p>
+            <p className="mt-1.5 text-[20px] font-medium tabular">{stat.value}</p>
             <p className="text-[10.5px] text-muted-2">{stat.hint}</p>
           </Card>
         ))}

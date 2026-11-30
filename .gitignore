@@ -41,3 +41,17 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# BLA anti-reverse-engineering build staging & reports
+/.bla-hardened/
+/.bla-staging/
+/.bla-report.json
+/.bla-manifest.json
+/.venv-build/
+.blarc
+
+# local tool files and python cache
+.claude/
+.hallmark/
+__pycache__/
+*.pyc

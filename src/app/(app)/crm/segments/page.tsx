@@ -200,18 +200,18 @@ export default function CrmSegmentsPage() {
               <CardBody className="space-y-3">
                 <div className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-surface-2/40 p-2.5 text-center">
                   <div>
-                    <p className="text-[9.5px] uppercase tracking-[0.07em] text-muted-2">Customers</p>
-                    <p className="mt-0.5 text-[13px] font-semibold tabular">{row.custom ? "—" : countFor(row)}</p>
+                    <p className="text-[9.5px] text-muted-2">Customers</p>
+                    <p className="mt-0.5 text-[13px] font-medium tabular">{row.custom ? "—" : countFor(row)}</p>
                   </div>
                   <div>
-                    <p className="text-[9.5px] uppercase tracking-[0.07em] text-muted-2">Combined value</p>
-                    <p className="mt-0.5 text-[13px] font-semibold tabular">
+                    <p className="text-[9.5px] text-muted-2">Combined value</p>
+                    <p className="mt-0.5 text-[13px] font-medium tabular">
                       {row.custom ? "—" : formatBdt(value, { compact: true })}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[9.5px] uppercase tracking-[0.07em] text-muted-2">Share</p>
-                    <p className="mt-0.5 text-[13px] font-semibold tabular">
+                    <p className="text-[9.5px] text-muted-2">Share</p>
+                    <p className="mt-0.5 text-[13px] font-medium tabular">
                       {row.custom ? "—" : `${((value / totalValue) * 100).toFixed(0)}%`}
                     </p>
                   </div>
@@ -229,15 +229,15 @@ export default function CrmSegmentsPage() {
 
                 <div className="space-y-2 text-[11.5px]">
                   <div className="rounded-md border border-border bg-surface p-2">
-                    <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Entry rule</p>
+                    <p className="text-[10px] text-muted-2">Entry rule</p>
                     <p className="mt-0.5 font-mono text-[10.5px] text-foreground">{row.entry}</p>
                   </div>
                   <div className="rounded-md border border-border bg-surface p-2">
-                    <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Exit rule</p>
+                    <p className="text-[10px] text-muted-2">Exit rule</p>
                     <p className="mt-0.5 font-mono text-[10.5px] text-foreground">{row.exit}</p>
                   </div>
                   <div className="rounded-md border border-border bg-surface p-2">
-                    <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Agent action</p>
+                    <p className="text-[10px] text-muted-2">Agent action</p>
                     <p className="mt-0.5 text-[11px] text-foreground">{row.action}</p>
                   </div>
                 </div>
@@ -270,7 +270,7 @@ export default function CrmSegmentsPage() {
               { step: "3", title: "Act", detail: "Membership triggers the enrolled agent, within your autonomy settings." },
             ].map((item) => (
               <div key={item.step} className="flex gap-3">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-[12px] font-semibold text-primary">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-[12px] font-medium text-primary">
                   {item.step}
                 </span>
                 <div>

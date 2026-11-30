@@ -63,7 +63,35 @@ const ticketStatusTone: Record<string, "success" | "primary" | "warning" | "neut
   resolved: "success",
 };
 
+const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+
 export default function AdminPortalPage() {
+  if (!DEMO_MODE) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-background px-6">
+        <Card className="w-full max-w-md p-6 text-center">
+          <div className="mx-auto mb-3 flex size-10 items-center justify-center rounded-full border border-border bg-surface-2 text-warning">
+            <ShieldAlert className="size-5" />
+          </div>
+          <h1 className="text-[18px] font-medium text-foreground">Restricted operator area</h1>
+          <p className="mt-2 text-[12.5px] leading-5 text-muted">
+            Sign in with a verified operator session to access platform controls.
+          </p>
+          <div className="mt-5">
+            <Link href="/login">
+              <Button size="sm" variant="primary">
+                Return to sign in
+              </Button>
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+  return <DemoAdminPortal />;
+}
+
+function DemoAdminPortal() {
   const { push } = useToast();
   const [tab, setTab] = useState<"tenants" | "infrastructure" | "tickets">("tenants");
   const [query, setQuery] = useState("");
@@ -178,7 +206,7 @@ export default function AdminPortalPage() {
               variant="secondary"
               onClick={() => {
                 setOverrides((prev) => ({ ...prev, [row.id]: "active" }));
-                push({ title: "Tenant reactivated (demo)", description: `${row.name} restored to active.`, variant: "success" });
+                push({ title: "Tenant reactivated", description: `${row.name} restored to active.`, variant: "success" });
               }}
             >
               Reactivate
@@ -218,10 +246,10 @@ export default function AdminPortalPage() {
 
       <div className="mx-auto max-w-[1280px] px-5 py-7">
         <div className="mb-6">
-          <p className="flex items-center gap-1.5 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-2">
+          <p className="flex items-center gap-1.5 text-[10.5px] font-medium text-muted-2">
             <ShieldAlert className="size-3" /> OQVIAN · operations
           </p>
-          <h1 className="mt-1.5 text-[22px] font-semibold tracking-[-0.02em] text-foreground">Platform control</h1>
+          <h1 className="mt-1.5 text-[22px] font-medium tracking-[-0.02em] text-foreground">Platform control</h1>
           <p className="mt-1.5 max-w-3xl text-[13px] leading-5 text-muted">
             Cross-tenant view for the OQVIAN team only. Tenant data is isolated; this portal sees billing, health and
             infrastructure — never the contents of a customer's conversations or knowledge base.
@@ -415,7 +443,7 @@ export default function AdminPortalPage() {
                 return (
                   <button
                     key={action.label}
-                    onClick={() => push({ title: "Operator action (demo)", description: `${action.label} requires a change window and two approvals in production.`, variant: "info" })}
+                    onClick={() => push({ title: "Operator action", description: `${action.label} requires a change window and two approvals in production.`, variant: "info" })}
                     className="flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2.5 text-left text-[12px] transition-colors hover:border-border-strong hover:bg-surface-2"
                   >
                     <Icon className="size-3.5 text-muted-2" />
@@ -443,7 +471,7 @@ export default function AdminPortalPage() {
         onConfirm={() => {
           if (pendingSuspend) {
             setOverrides((prev) => ({ ...prev, [pendingSuspend.id]: "suspended" }));
-            push({ title: "Tenant suspended (demo)", description: `${pendingSuspend.name} paused in this browser.`, variant: "warning" });
+            push({ title: "Tenant suspended", description: `${pendingSuspend.name} paused in this browser.`, variant: "warning" });
           }
         }}
         title={pendingSuspend ? `Suspend ${pendingSuspend.name}?` : "Suspend tenant?"}

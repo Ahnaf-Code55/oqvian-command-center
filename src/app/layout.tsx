@@ -1,16 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono, Noto_Sans_Bengali } from "next/font/google";
+import Script from "next/script";
+import { Host_Grotesk, Atkinson_Hyperlegible_Mono, Noto_Sans_Bengali } from "next/font/google";
+import "frosted-ui/styles.css";
 import "./globals.css";
 import { Providers } from "./providers";
 
-const inter = Inter({
-  variable: "--font-inter",
+const host = Host_Grotesk({
+  variable: "--font-host",
   subsets: ["latin"],
   display: "swap",
 });
 
-const mono = JetBrains_Mono({
-  variable: "--font-mono-code",
+const mono = Atkinson_Hyperlegible_Mono({
+  variable: "--font-atkinson-mono",
   subsets: ["latin"],
   display: "swap",
 });
@@ -36,35 +38,27 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#080a0f" },
-    { media: "(prefers-color-scheme: light)", color: "#f6f7f9" },
+    { media: "(prefers-color-scheme: dark)", color: "#16181d" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f6f2" },
   ],
   width: "device-width",
   initialScale: 1,
 };
 
-const themeScript = `
-(function(){
-  try {
-    var stored = localStorage.getItem('oqvian.theme') || 'dark';
-    var resolved = stored === 'system'
-      ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-      : stored;
-    document.documentElement.classList.toggle('dark', resolved === 'dark');
-    document.documentElement.dataset.theme = resolved;
-    var locale = localStorage.getItem('oqvian.locale');
-    if (locale === 'bn') document.documentElement.lang = 'bn';
-  } catch (e) {}
-})();
-`;
+const themeScript = `(function(){try{var s=localStorage.getItem('oqvian.theme')||'dark';var r=s==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):s;document.documentElement.classList.toggle('dark',r==='dark');document.documentElement.dataset.theme=r;var l=localStorage.getItem('oqvian.locale');if(l==='bn')document.documentElement.lang='bn';}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${mono.variable} ${bengali.variable}`}>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-      </head>
+    <html
+      lang="en"
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+      className={`${host.variable} ${mono.variable} ${bengali.variable}`}
+    >
       <body className="min-h-dvh antialiased">
+        <Script id="oqvian-theme-init" strategy="beforeInteractive">
+          {themeScript}
+        </Script>
         <Providers>{children}</Providers>
       </body>
     </html>

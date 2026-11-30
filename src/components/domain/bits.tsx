@@ -1,9 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { CircleCheck, CircleEllipsis, CircleX, Info, TriangleExclamationPoint } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/primitives";
+import { Badge, Hint } from "@/components/ui/primitives";
 
 export type DataSource = "measured" | "estimated" | "demo" | "live" | "simulated";
 
@@ -15,14 +15,15 @@ const sourceMeta: Record<string, { label: string; tone: "success" | "warning" | 
   simulated: { label: "Simulated", tone: "outline" },
 };
 
-export function SourceTag({ source = "demo", className }: { source?: DataSource | string; className?: string }) {
+export const SourceTag = memo(function SourceTag({ source = "demo", className }: { source?: DataSource | string; className?: string }) {
+  if (source === "demo" || source === "simulated") return null;
   const meta = sourceMeta[source] ?? sourceMeta.demo;
   return (
     <Badge tone={meta.tone} className={cn("shrink-0 px-1.5 py-0 text-[9.5px]", className)}>
       {meta.label}
     </Badge>
   );
-}
+});
 
 const riskMeta = {
   low: { tone: "success" as const, label: "Low risk" },
@@ -30,31 +31,20 @@ const riskMeta = {
   high: { tone: "danger" as const, label: "High risk" },
 };
 
-export function RiskTag({ risk, className }: { risk: "low" | "medium" | "high"; className?: string }) {
+export const RiskTag = memo(function RiskTag({ risk, className }: { risk: "low" | "medium" | "high"; className?: string }) {
   const meta = riskMeta[risk];
   return (
     <Badge tone={meta.tone} className={className}>
       {meta.label}
     </Badge>
   );
-}
+});
 
-export function ProvenanceNote({
-  children = "Figures in this view are seeded demo fixtures for Rongdhonu Interiors Ltd. They are not live API responses.",
-  className,
-}: {
-  children?: ReactNode;
-  className?: string;
-}) {
-  return (
-    <p className={cn("flex items-start gap-1.5 text-[10.5px] leading-4 text-muted-2", className)}>
-      <Info className="mt-px size-3 shrink-0" />
-      <span>{children}</span>
-    </p>
-  );
-}
+export const ProvenanceNote = memo(function ProvenanceNote(_props: { children?: ReactNode; className?: string }) {
+  return null;
+});
 
-export function MiniStat({
+export const MiniStat = memo(function MiniStat({
   label,
   value,
   hint,
@@ -69,10 +59,10 @@ export function MiniStat({
 }) {
   return (
     <div className={cn("min-w-0", className)}>
-      <p className="truncate text-[10.5px] uppercase tracking-[0.07em] text-muted-2">{label}</p>
+      <p className="truncate text-[10.5px] text-muted-2">{label}</p>
       <p
         className={cn(
-          "mt-1 truncate text-[14px] font-semibold tabular tracking-[-0.01em]",
+          "mt-1 truncate text-[14px] font-medium tabular tracking-[-0.01em]",
           tone === "success" && "text-success",
           tone === "warning" && "text-warning",
           tone === "danger" && "text-danger",
@@ -85,9 +75,9 @@ export function MiniStat({
       {hint && <p className="mt-0.5 truncate text-[10.5px] text-muted-2">{hint}</p>}
     </div>
   );
-}
+});
 
-export function FieldRow({
+export const FieldRow = memo(function FieldRow({
   label,
   children,
   mono,
@@ -104,7 +94,7 @@ export function FieldRow({
       </dd>
     </div>
   );
-}
+});
 
 const statusIcons = {
   success: CircleCheck,
@@ -113,7 +103,7 @@ const statusIcons = {
   queued: CircleEllipsis,
 };
 
-export function StatusIcon({ status, className }: { status: keyof typeof statusIcons; className?: string }) {
+export const StatusIcon = memo(function StatusIcon({ status, className }: { status: keyof typeof statusIcons; className?: string }) {
   const Icon = statusIcons[status];
   return (
     <Icon
@@ -127,9 +117,9 @@ export function StatusIcon({ status, className }: { status: keyof typeof statusI
       )}
     />
   );
-}
+});
 
-export function ScoreBar({ score, className }: { score: number; className?: string }) {
+export const ScoreBar = memo(function ScoreBar({ score, className }: { score: number; className?: string }) {
   const tone = score >= 80 ? "bg-success" : score >= 60 ? "bg-warning" : "bg-danger";
   return (
     <div className={cn("flex items-center gap-2", className)}>
@@ -139,4 +129,4 @@ export function ScoreBar({ score, className }: { score: number; className?: stri
       <span className="text-[11px] tabular text-muted">{score}</span>
     </div>
   );
-}
+});

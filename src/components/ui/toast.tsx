@@ -1,11 +1,12 @@
 "use client";
 
-import { useToast } from "@/lib/store";
+import { useToast, useToasts } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { CircleCheckBig, Info, X, CircleX, TriangleExclamationPoint } from "lucide-react";
 
 export function ToastViewport() {
-  const { toasts, dismiss } = useToast();
+  const toasts = useToasts();
+  const { dismiss } = useToast();
 
   return (
     <div className="pointer-events-none fixed bottom-4 right-4 z-[120] flex w-[min(92vw,360px)] flex-col gap-2">

@@ -152,28 +152,28 @@ export default function AgentDetailPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Card className="p-3.5">
-          <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Tasks completed</p>
-          <p className="mt-1 text-[21px] font-semibold tabular">{agent.metrics.tasksCompleted.toLocaleString("en-IN")}</p>
+          <p className="text-[10px] text-muted-2">Tasks completed</p>
+          <p className="mt-1 text-[21px] font-medium tabular">{agent.metrics.tasksCompleted.toLocaleString("en-IN")}</p>
           <p className="text-[10px] text-muted-2">{tasksDone} visible in this window</p>
         </Card>
         <Card className="p-3.5">
-          <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Success rate</p>
-          <p className="mt-1 text-[21px] font-semibold tabular">{agent.metrics.successRate}%</p>
+          <p className="text-[10px] text-muted-2">Success rate</p>
+          <p className="mt-1 text-[21px] font-medium tabular">{agent.metrics.successRate}%</p>
           <Progress className="mt-1.5" value={agent.metrics.successRate} tone={agent.metrics.successRate > 95 ? "success" : "warning"} height={4} />
         </Card>
         <Card className="p-3.5">
-          <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Avg. latency</p>
-          <p className="mt-1 text-[21px] font-semibold tabular">{agent.metrics.avgLatencySec}s</p>
+          <p className="text-[10px] text-muted-2">Avg. latency</p>
+          <p className="mt-1 text-[21px] font-medium tabular">{agent.metrics.avgLatencySec}s</p>
           <Sparkline data={spark.length ? spark : [10, 14, 9, 16, 12, 11, 15]} height={26} />
         </Card>
         <Card className="p-3.5">
-          <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Cost this month</p>
-          <p className="mt-1 text-[21px] font-semibold tabular">{formatBdt(agent.metrics.costMonthBdt)}</p>
+          <p className="text-[10px] text-muted-2">Cost this month</p>
+          <p className="mt-1 text-[21px] font-medium tabular">{formatBdt(agent.metrics.costMonthBdt)}</p>
           <p className="text-[10px] text-muted-2">{agent.metrics.tokensMonth.toLocaleString("en-IN")} tokens</p>
         </Card>
         <Card className="p-3.5">
-          <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Human interventions</p>
-          <p className="mt-1 text-[21px] font-semibold tabular">{agent.metrics.humanInterventions}</p>
+          <p className="text-[10px] text-muted-2">Human interventions</p>
+          <p className="mt-1 text-[21px] font-medium tabular">{agent.metrics.humanInterventions}</p>
           <p className="text-[10px] text-muted-2">{failedRuns} failed runs recorded</p>
         </Card>
       </div>
@@ -199,7 +199,7 @@ export default function AgentDetailPage() {
               <CardBody className="space-y-4">
                 <div className="rounded-lg border border-border bg-surface-2/60 p-3">
                   <div className="flex items-center justify-between">
-                    <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-muted-2">Current task</p>
+                    <p className="text-[10px] font-medium text-muted-2">Current task</p>
                     <span className="flex items-center gap-1.5 text-[10px] text-muted-2">
                       <Clock className="size-3" /> updated {relativeTime(agent.lastActiveAt)}
                     </span>
@@ -208,7 +208,7 @@ export default function AgentDetailPage() {
                 </div>
 
                 <div>
-                  <h4 className="mb-2 flex items-center gap-1.5 text-[11.5px] font-semibold"><SquareCheck className="size-3.5 text-muted-2" /> Capabilities</h4>
+                  <h4 className="mb-2 flex items-center gap-1.5 text-[11.5px] font-medium"><SquareCheck className="size-3.5 text-muted-2" /> Capabilities</h4>
                   <div className="grid gap-1.5 sm:grid-cols-2">
                     {agent.capabilities.map((item) => (
                       <div key={item} className="flex items-start gap-1.5 text-[11px] text-muted">
@@ -219,7 +219,7 @@ export default function AgentDetailPage() {
                 </div>
 
                 <div>
-                  <h4 className="mb-2 flex items-center gap-1.5 text-[11.5px] font-semibold"><Wrench className="size-3.5 text-muted-2" /> Tool allow-list</h4>
+                  <h4 className="mb-2 flex items-center gap-1.5 text-[11.5px] font-medium"><Wrench className="size-3.5 text-muted-2" /> Tool allow-list</h4>
                   <div className="flex flex-wrap gap-1.5">
                     {agent.tools.map((tool) => (
                       <span key={tool} className="rounded-md border border-border bg-surface px-2 py-1 font-mono text-[10px] text-muted">{tool}</span>
@@ -228,7 +228,7 @@ export default function AgentDetailPage() {
                 </div>
 
                 <div>
-                  <h4 className="mb-2 flex items-center gap-1.5 text-[11.5px] font-semibold"><BrainCircuit className="size-3.5 text-muted-2" /> Knowledge scope</h4>
+                  <h4 className="mb-2 flex items-center gap-1.5 text-[11.5px] font-medium"><BrainCircuit className="size-3.5 text-muted-2" /> Knowledge scope</h4>
                   <div className="flex flex-wrap gap-1.5">
                     {agent.knowledgeScope.map((scope) => (
                       <Badge key={scope} tone="outline">{scope}</Badge>
@@ -237,7 +237,7 @@ export default function AgentDetailPage() {
                 </div>
 
                 <div>
-                  <h4 className="mb-2 flex items-center gap-1.5 text-[11.5px] font-semibold"><ShieldCheck className="size-3.5 text-muted-2" /> Guardrails</h4>
+                  <h4 className="mb-2 flex items-center gap-1.5 text-[11.5px] font-medium"><ShieldCheck className="size-3.5 text-muted-2" /> Guardrails</h4>
                   <ul className="space-y-1.5">
                     {agent.guardrails.map((rule) => (
                       <li key={rule} className="flex items-start gap-1.5 text-[11px] text-muted">
@@ -264,7 +264,7 @@ export default function AgentDetailPage() {
             {tab === "config" && (
               <CardBody className="space-y-5">
                 <div>
-                  <h4 className="text-[12px] font-semibold">Autonomy level</h4>
+                  <h4 className="text-[12px] font-medium">Autonomy level</h4>
                   <p className="mt-0.5 text-[10.5px] text-muted">Controls whether this agent can act, or only propose. Applies immediately to new tasks.</p>
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
                     {(Object.keys(autonomyCopy) as Autonomy[]).map((level) => {
@@ -316,7 +316,7 @@ export default function AgentDetailPage() {
                 </div>
 
                 <div className="border-t border-border pt-4">
-                  <h4 className="text-[12px] font-semibold">Tool access</h4>
+                  <h4 className="text-[12px] font-medium">Tool access</h4>
                   <p className="mt-0.5 text-[10.5px] text-muted">Tools are granted per agent. Removing one takes effect on the next task.</p>
                   <div className="mt-2 space-y-1.5">
                     {agent.tools.map((tool) => (

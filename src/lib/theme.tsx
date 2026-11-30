@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 type ThemeMode = "dark" | "light" | "system";
 
@@ -12,15 +12,24 @@ interface ThemeValue {
 
 const ThemeContext = createContext<ThemeValue | null>(null);
 
+function resolveTheme(mode: ThemeMode): "dark" | "light" {
+  return mode === "system"
+    ? window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light"
+    : mode;
+}
+
 function apply(mode: ThemeMode) {
-  const resolved =
-    mode === "system"
-      ? window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light"
-      : mode;
-  document.documentElement.classList.toggle("dark", resolved === "dark");
-  document.documentElement.dataset.theme = resolved;
+  const resolved = resolveTheme(mode);
+  const root = document.documentElement;
+  const isDark = resolved === "dark";
+  if (root.classList.contains("dark") !== isDark) {
+    root.classList.toggle("dark", isDark);
+  }
+  if (root.dataset.theme !== resolved) {
+    root.dataset.theme = resolved;
+  }
   return resolved;
 }
 
@@ -30,22 +39,35 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const stored = (window.localStorage.getItem("oqvian.theme") as ThemeMode | null) ?? "dark";
-    setThemeState(stored);
-    setResolved(apply(stored));
+    const nextResolved = apply(stored);
+    if (stored !== "dark" || nextResolved !== "dark") {
+      startTransition(() => {
+        setThemeState(stored);
+        setResolved(nextResolved);
+      });
+    }
   }, []);
 
   useEffect(() => {
     if (theme !== "system") return;
     const mql = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => setResolved(apply("system"));
+    const onChange = () => {
+      const next = apply("system");
+      startTransition(() => setResolved(next));
+    };
     mql.addEventListener("change", onChange);
     return () => mql.removeEventListener("change", onChange);
   }, [theme]);
 
   const setTheme = useCallback((mode: ThemeMode) => {
+    const nextResolved = apply(mode);
     setThemeState(mode);
-    window.localStorage.setItem("oqvian.theme", mode);
-    setResolved(apply(mode));
+    setResolved(nextResolved);
+    try {
+      window.localStorage.setItem("oqvian.theme", mode);
+    } catch {
+      // Ignore storage errors
+    }
   }, []);
 
   const value = useMemo(() => ({ theme, resolved, setTheme }), [theme, resolved, setTheme]);

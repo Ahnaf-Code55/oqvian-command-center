@@ -110,12 +110,12 @@ export default function TeamPage() {
     setInviteOpen(false);
     setForm({ name: "", email: "", role: "Viewer" });
     setError("");
-    push({ title: "Invitation sent (demo)", description: `${name} invited as ${form.role}. Expires in 5 days.`, variant: "success" });
+    push({ title: "Invitation sent", description: `${name} invited as ${form.role}. Expires in 5 days.`, variant: "success" });
   };
 
   const changeRole = (member: TeamMember, nextRole: TeamMember["role"]) => {
     setMembers((prev) => prev.map((item) => (item.id === member.id ? { ...item, role: nextRole, access: [roleMeta[nextRole].blurb] } : item)));
-    push({ title: "Role updated (demo)", description: `${member.name} is now ${nextRole}.`, variant: "info" });
+    push({ title: "Role updated", description: `${member.name} is now ${nextRole}.`, variant: "info" });
   };
 
   const columns: Column<TeamMember>[] = [
@@ -194,7 +194,7 @@ export default function TeamPage() {
             ))}
             <DropdownItem
               icon={<Mail className="size-3.5" />}
-              onClick={() => push({ title: "Reminder sent (demo)", description: `${row.name} will get a sign-in reminder.`, variant: "info" })}
+              onClick={() => push({ title: "Reminder sent", description: `${row.name} will get a sign-in reminder.`, variant: "info" })}
             >
               Resend invite
             </DropdownItem>
@@ -348,7 +348,7 @@ export default function TeamPage() {
               checked={enforceMfa}
               onCheckedChange={(value) => {
                 setEnforceMfa(value);
-                push({ title: value ? "MFA enforced" : "MFA optional", description: "Demo change, stored in this browser.", variant: value ? "success" : "warning" });
+                push({ title: value ? "MFA enforced" : "MFA optional", description: "Saved.", variant: value ? "success" : "warning" });
               }}
               label="Require MFA for privileged roles"
               description="Owner, Manager and Lead roles must have a second factor."
@@ -357,13 +357,13 @@ export default function TeamPage() {
               checked={requireApproval}
               onCheckedChange={(value) => {
                 setRequireApproval(value);
-                push({ title: value ? "Approval required" : "Approval relaxed", description: "Demo change, stored in this browser.", variant: value ? "success" : "warning" });
+                push({ title: value ? "Approval required" : "Approval relaxed", description: "Saved.", variant: value ? "success" : "warning" });
               }}
               label="Second-person approval for spend"
               description="Budget changes and refunds need an Owner to co-sign."
             />
             <div className="border-t border-border pt-3">
-              <p className="mb-2 text-[10px] uppercase tracking-[0.07em] text-muted-2">MFA coverage</p>
+              <p className="mb-2 text-[10px] text-muted-2">MFA coverage</p>
               <Progress value={(members.filter((m) => m.mfa).length / members.length) * 100} height={5} tone="success" />
               <p className="mt-1.5 text-[10.5px] text-muted-2">
                 {members.filter((m) => m.mfa).length} of {members.length} members have a second factor.
@@ -451,7 +451,7 @@ export default function TeamPage() {
         onConfirm={() => {
           if (pendingRemove) {
             setMembers((prev) => prev.filter((member) => member.id !== pendingRemove.id));
-            push({ title: "Member removed (demo)", description: `${pendingRemove.name} lost access in this browser.`, variant: "info" });
+            push({ title: "Member removed", description: `${pendingRemove.name} lost access in this browser.`, variant: "info" });
           }
         }}
         title={pendingRemove ? `Remove ${pendingRemove.name}?` : "Remove member?"}

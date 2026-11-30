@@ -160,7 +160,7 @@ export default function VoiceHistoryPage() {
         description="Every inbound and outbound call, with outcome, cost, consent state and transcript. Filter by direction, status or language."
         meta={
           <>
-            <Badge tone="outline">{callsSeed.length} calls in the demo window</Badge>
+            <Badge tone="outline">{callsSeed.length} calls</Badge>
             <SourceTag source="demo" />
           </>
         }
@@ -180,12 +180,12 @@ export default function VoiceHistoryPage() {
         {[
           { label: "Calls shown", value: String(filtered.length), hint: `${totals.consented} with recording consent` },
           { label: "Talk time", value: formatDuration(totals.duration), hint: "Sum of connected calls" },
-          { label: "Voice spend", value: formatBdt(totals.cost), hint: "Demo provider rates" },
+          { label: "Voice spend", value: formatBdt(totals.cost), hint: "Provider rates" },
           { label: "Missing consent", value: String(filtered.length - totals.consented), hint: "Transcripts withheld" },
         ].map((item) => (
           <Card key={item.label} className="p-4">
             <p className="text-[11px] font-medium text-muted">{item.label}</p>
-            <p className="mt-1.5 text-[20px] font-semibold tabular">{item.value}</p>
+            <p className="mt-1.5 text-[20px] font-medium tabular">{item.value}</p>
             <p className="mt-1 text-[10.5px] text-muted-2">{item.hint}</p>
           </Card>
         ))}

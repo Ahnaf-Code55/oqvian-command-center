@@ -257,7 +257,7 @@ export default function CampaignsPage() {
         ].map((item) => (
           <Card key={item.label} className="p-4">
             <p className="text-[11px] font-medium text-muted">{item.label}</p>
-            <p className="mt-1.5 text-[20px] font-semibold tabular">{item.value}</p>
+            <p className="mt-1.5 text-[20px] font-medium tabular">{item.value}</p>
             <p className="mt-1 text-[10.5px] text-muted-2">{item.hint}</p>
           </Card>
         ))}

@@ -28,7 +28,7 @@ import {
   roas,
 } from "@/components/domain/campaign-detail";
 import { ProvenanceNote, SourceTag } from "@/components/domain/bits";
-import { useAppStore, useToast } from "@/lib/store";
+import { useAppActions, useAppSelector, useToast } from "@/lib/store";
 import { adAccount } from "@/lib/data/marketing";
 import { formatBdt, formatNumber } from "@/lib/format";
 import { seeded } from "@/lib/utils";
@@ -49,20 +49,100 @@ const spendSeries = (() => {
   });
 })();
 
+const ADS_RANGE_TABS = [
+  { id: "7" as const, label: "7 days" },
+  { id: "30" as const, label: "30 days" },
+];
+const SPEND_CHART_SERIES = [
+  { key: "spend", label: "Spend", color: "var(--chart-3)" },
+  { key: "revenue", label: "Attributed revenue", color: "var(--chart-1)" },
+];
+const FMT_COMPACT_BDT = (value: number) => formatBdt(value, { compact: true });
+
+const CAMPAIGN_COLUMNS: Column<Campaign>[] = [
+  {
+    id: "name",
+    header: "Campaign",
+    cell: (row) => (
+      <div className="min-w-0">
+        <p className="truncate text-[12px] font-medium">{row.name}</p>
+        <p className="truncate text-[10.5px] text-muted-2">{row.objective} · {row.creative}</p>
+      </div>
+    ),
+    accessor: (row) => row.name,
+  },
+  {
+    id: "status",
+    header: "Status",
+    width: "110px",
+    cell: (row) => <Badge tone={campaignTone[row.status]}>{campaignStatusLabel[row.status]}</Badge>,
+    accessor: (row) => row.status,
+  },
+  {
+    id: "spend",
+    header: "Spend",
+    align: "right",
+    width: "95px",
+    cell: (row) => <span className="tabular text-[11.5px]">{formatBdt(row.spentBdt, { compact: true })}</span>,
+    accessor: (row) => row.spentBdt,
+  },
+  {
+    id: "leads",
+    header: "Leads",
+    align: "right",
+    width: "70px",
+    cell: (row) => <span className="tabular text-[11.5px]">{row.leads}</span>,
+    accessor: (row) => row.leads,
+  },
+  {
+    id: "cpl",
+    header: "CPL",
+    align: "right",
+    width: "90px",
+    cell: (row) => <span className="tabular text-[11.5px] text-muted">{row.leads ? formatBdt(cpl(row), { precise: true }) : "—"}</span>,
+    accessor: (row) => cpl(row),
+  },
+  {
+    id: "roas",
+    header: "ROAS",
+    align: "right",
+    width: "80px",
+    cell: (row) => <span className={`tabular text-[11.5px] ${roas(row) >= 3 ? "text-success" : roas(row) > 0 ? "text-warning" : "text-muted-2"}`}>{roas(row) ? `${roas(row).toFixed(2)}×` : "—"}</span>,
+    accessor: (row) => roas(row),
+  },
+  {
+    id: "ctr",
+    header: "CTR",
+    align: "right",
+    width: "75px",
+    cell: (row) => <span className="tabular text-[11.5px] text-muted">{row.impressions ? `${ctr(row).toFixed(2)}%` : "—"}</span>,
+    accessor: (row) => ctr(row),
+  },
+];
+
 export default function AdsPage() {
-  const { campaigns, updateCampaign } = useAppStore();
+  const campaigns = useAppSelector((s) => s.campaigns);
+  const { updateCampaign } = useAppActions();
   const { push } = useToast();
   const [range, setRange] = useState<"7" | "30">("30");
   const [activeCampaign, setActiveCampaign] = useState<Campaign | null>(null);
   const [pauseAllOpen, setPauseAllOpen] = useState(false);
 
-  const active = campaigns.filter((campaign) => campaign.status === "active");
-  const inReview = campaigns.filter((campaign) => campaign.status === "in_review");
-  const spend = campaigns.reduce((sum, campaign) => sum + campaign.spentBdt, 0);
-  const revenue = campaigns.reduce((sum, campaign) => sum + campaign.revenueBdt, 0);
-  const leads = campaigns.reduce((sum, campaign) => sum + campaign.leads, 0);
-  const clicks = campaigns.reduce((sum, campaign) => sum + campaign.clicks, 0);
-  const impressions = campaigns.reduce((sum, campaign) => sum + campaign.impressions, 0);
+  const { active, inReview, spend, revenue, leads, clicks, impressions } = useMemo(() => {
+    const act: Campaign[] = [];
+    const revList: Campaign[] = [];
+    let s = 0, r = 0, l = 0, c = 0, imp = 0;
+    for (const campaign of campaigns) {
+      if (campaign.status === "active") act.push(campaign);
+      else if (campaign.status === "in_review") revList.push(campaign);
+      s += campaign.spentBdt;
+      r += campaign.revenueBdt;
+      l += campaign.leads;
+      c += campaign.clicks;
+      imp += campaign.impressions;
+    }
+    return { active: act, inReview: revList, spend: s, revenue: r, leads: l, clicks: c, impressions: imp };
+  }, [campaigns]);
 
   const allocation = useMemo(
     () =>
@@ -73,67 +153,6 @@ export default function AdsPage() {
       })),
     [active],
   );
-
-  const columns: Column<Campaign>[] = [
-    {
-      id: "name",
-      header: "Campaign",
-      cell: (row) => (
-        <div className="min-w-0">
-          <p className="truncate text-[12px] font-medium">{row.name}</p>
-          <p className="truncate text-[10.5px] text-muted-2">{row.objective} · {row.creative}</p>
-        </div>
-      ),
-      accessor: (row) => row.name,
-    },
-    {
-      id: "status",
-      header: "Status",
-      width: "110px",
-      cell: (row) => <Badge tone={campaignTone[row.status]}>{campaignStatusLabel[row.status]}</Badge>,
-      accessor: (row) => row.status,
-    },
-    {
-      id: "spend",
-      header: "Spend",
-      align: "right",
-      width: "95px",
-      cell: (row) => <span className="tabular text-[11.5px]">{formatBdt(row.spentBdt, { compact: true })}</span>,
-      accessor: (row) => row.spentBdt,
-    },
-    {
-      id: "leads",
-      header: "Leads",
-      align: "right",
-      width: "70px",
-      cell: (row) => <span className="tabular text-[11.5px]">{row.leads}</span>,
-      accessor: (row) => row.leads,
-    },
-    {
-      id: "cpl",
-      header: "CPL",
-      align: "right",
-      width: "90px",
-      cell: (row) => <span className="tabular text-[11.5px] text-muted">{row.leads ? formatBdt(cpl(row), { precise: true }) : "—"}</span>,
-      accessor: (row) => cpl(row),
-    },
-    {
-      id: "roas",
-      header: "ROAS",
-      align: "right",
-      width: "80px",
-      cell: (row) => <span className={`tabular text-[11.5px] ${roas(row) >= 3 ? "text-success" : roas(row) > 0 ? "text-warning" : "text-muted-2"}`}>{roas(row) ? `${roas(row).toFixed(2)}×` : "—"}</span>,
-      accessor: (row) => roas(row),
-    },
-    {
-      id: "ctr",
-      header: "CTR",
-      align: "right",
-      width: "75px",
-      cell: (row) => <span className="tabular text-[11.5px] text-muted">{row.impressions ? `${ctr(row).toFixed(2)}%` : "—"}</span>,
-      accessor: (row) => ctr(row),
-    },
-  ];
 
   return (
     <>
@@ -147,7 +166,6 @@ export default function AdsPage() {
         description="Meta campaigns for the studio. The analyst watches delivery and recommends; budget changes above the cap wait for you."
         meta={
           <>
-            <Badge tone="warning" dot>Demo ad account</Badge>
             <Badge tone="success">{active.length} active</Badge>
             <Badge tone="accent">{inReview.length} awaiting approval</Badge>
             <SourceTag source="demo" />
@@ -155,15 +173,7 @@ export default function AdsPage() {
         }
         actions={
           <>
-            <Tabs
-              value={range}
-              onValueChange={setRange}
-              size="sm"
-              tabs={[
-                { id: "7", label: "7 days" },
-                { id: "30", label: "30 days" },
-              ]}
-            />
+            <Tabs value={range} onValueChange={setRange} size="sm" tabs={ADS_RANGE_TABS} />
             <Button size="sm" variant="secondary" icon={<CirclePause className="size-3.5" />} onClick={() => setPauseAllOpen(true)}>
               Pause all
             </Button>
@@ -190,7 +200,7 @@ export default function AdsPage() {
               </span>
               <Delta value={item.delta} />
             </div>
-            <p className="mt-2 text-[21px] font-semibold tabular tracking-[-0.02em]">{item.value}</p>
+            <p className="mt-2 text-[21px] font-medium tabular tracking-[-0.02em]">{item.value}</p>
             <p className="mt-0.5 truncate text-[10px] text-muted-2">{item.hint}</p>
           </Card>
         ))}
@@ -222,23 +232,20 @@ export default function AdsPage() {
               data={spendSeries}
               xKey="day"
               height={250}
-              series={[
-                { key: "spend", label: "Spend", color: "var(--chart-3)" },
-                { key: "revenue", label: "Attributed revenue", color: "var(--chart-1)" },
-              ]}
-              fmt={(value) => formatBdt(value, { compact: true })}
+              series={SPEND_CHART_SERIES}
+              fmt={FMT_COMPACT_BDT}
             />
             <div className="mt-2 grid grid-cols-3 gap-3 border-t border-border pt-3">
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Today</p>
+                <p className="text-[10px] text-muted-2">Today</p>
                 <p className="text-[12px] font-medium tabular">{formatBdt(adAccount.todaySpendBdt)}</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Daily cap</p>
+                <p className="text-[10px] text-muted-2">Daily cap</p>
                 <p className="text-[12px] font-medium tabular">{formatBdt(adAccount.dailyCapBdt)}</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Pacing</p>
+                <p className="text-[10px] text-muted-2">Pacing</p>
                 <p className="text-[12px] font-medium text-success">on track</p>
               </div>
             </div>
@@ -260,8 +267,8 @@ export default function AdsPage() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[1.6fr_1fr]">
-        <Card>
+      <div className="below-fold mt-4 grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+        <Card className="card-contain">
           <CardHeader
             title="Campaign performance"
             subtitle="Click a campaign for the full breakdown."
@@ -272,7 +279,7 @@ export default function AdsPage() {
               </Link>
             }
           />
-          <DataTable data={campaigns} columns={columns} pageSize={8} dense onRowClick={setActiveCampaign} />
+          <DataTable data={campaigns} columns={CAMPAIGN_COLUMNS} pageSize={8} dense onRowClick={setActiveCampaign} />
         </Card>
 
         <div className="grid gap-4">
@@ -280,7 +287,7 @@ export default function AdsPage() {
             <CardHeader title="Account health" subtitle="Limits and connections." icon={<Target className="size-4" />} />
             <CardBody className="space-y-2 text-[11px]">
               <div className="flex items-center justify-between"><span className="text-muted">Account</span><span className="font-mono text-[10.5px]">{adAccount.id}</span></div>
-              <div className="flex items-center justify-between"><span className="text-muted">Status</span><Badge tone="outline">Demo</Badge></div>
+              <div className="flex items-center justify-between"><span className="text-muted">Status</span></div>
               <div className="flex items-center justify-between"><span className="text-muted">Currency</span><span>{adAccount.currency}</span></div>
               <div className="flex items-center justify-between"><span className="text-muted">Payment</span><span>{adAccount.paymentMethod}</span></div>
               <div className="flex items-center justify-between"><span className="text-muted">Timezone</span><span>{adAccount.timezone}</span></div>

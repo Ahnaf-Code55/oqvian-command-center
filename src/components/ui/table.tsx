@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,48 @@ export interface Column<T> {
   width?: string;
   className?: string;
 }
+
+const DataTableRow = memo(function DataTableRow<T extends { id: string }>({
+  row,
+  columns,
+  dense,
+  onRowClick,
+}: {
+  row: T;
+  columns: Column<T>[];
+  dense?: boolean;
+  onRowClick?: (row: T) => void;
+}) {
+  return (
+    <tr
+      onClick={onRowClick ? () => onRowClick(row) : undefined}
+      className={cn(
+        "border-b border-border/70 last:border-0 transition-colors",
+        onRowClick && "cursor-pointer hover:bg-surface-2/60",
+      )}
+    >
+      {columns.map((column) => (
+        <td
+          key={column.id}
+          className={cn(
+            dense ? "px-4 py-2" : "px-4 py-3",
+            "text-[12.5px] text-foreground",
+            column.align === "right" && "text-right",
+            column.align === "center" && "text-center",
+            column.className,
+          )}
+        >
+          {column.cell ? column.cell(row) : String(column.accessor?.(row) ?? "")}
+        </td>
+      ))}
+    </tr>
+  );
+}) as <T extends { id: string }>(props: {
+  row: T;
+  columns: Column<T>[];
+  dense?: boolean;
+  onRowClick?: (row: T) => void;
+}) => ReactNode;
 
 export function DataTable<T extends { id: string }>({
   data,
@@ -61,7 +103,10 @@ export function DataTable<T extends { id: string }>({
 
   const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
   const safePage = Math.min(page, pageCount - 1);
-  const rows = sorted.slice(safePage * pageSize, safePage * pageSize + pageSize);
+  const rows = useMemo(
+    () => sorted.slice(safePage * pageSize, safePage * pageSize + pageSize),
+    [sorted, safePage, pageSize],
+  );
 
   return (
     <div className="flex flex-col">
@@ -77,7 +122,7 @@ export function DataTable<T extends { id: string }>({
                     key={column.id}
                     style={{ width: column.width }}
                     className={cn(
-                      "px-4 py-2.5 text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted-2",
+                      "px-4 py-2.5 text-[10.5px] font-medium text-muted-2",
                       column.align === "right" && "text-right",
                       column.align === "center" && "text-center",
                     )}
@@ -119,29 +164,7 @@ export function DataTable<T extends { id: string }>({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr
-                key={row.id}
-                onClick={() => onRowClick?.(row)}
-                className={cn(
-                  "border-b border-border/70 last:border-0 transition-colors",
-                  onRowClick && "cursor-pointer hover:bg-surface-2/60",
-                )}
-              >
-                {columns.map((column) => (
-                  <td
-                    key={column.id}
-                    className={cn(
-                      dense ? "px-4 py-2" : "px-4 py-3",
-                      "text-[12.5px] text-foreground",
-                      column.align === "right" && "text-right",
-                      column.align === "center" && "text-center",
-                      column.className,
-                    )}
-                  >
-                    {column.cell ? column.cell(row) : String(column.accessor?.(row) ?? "")}
-                  </td>
-                ))}
-              </tr>
+              <DataTableRow key={row.id} row={row} columns={columns} dense={dense} onRowClick={onRowClick} />
             ))}
           </tbody>
         </table>
