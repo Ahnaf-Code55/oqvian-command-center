@@ -4,13 +4,13 @@
 #
 # Multi-stage build:
 #   1. builder      — installs Python wheels, strips docstrings/comments,
-#                     excludes seed.py, and compiles app/**/*.py to stripped
-#                     native ELF64 .so extensions with zero .py/.pyc logic.
+#                     and compiles app/**/*.py to stripped native ELF64 .so
+#                     extensions with zero .py/.pyc logic.
 #   2. elf-hardener — applies BLA native ELF64 binary shielding across all .so
 #                     extensions.
 #   3. runtime      — minimal non-root image containing only the venv and
 #                     BLA-hardened native .so binaries (no source, no compiler,
-#                     no docs, no seed.py, no server header).
+#                     no docs, no server header).
 # ============================================================================
 
 # --------------------------------------------------------------- builder

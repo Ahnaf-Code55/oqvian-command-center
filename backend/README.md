@@ -39,6 +39,8 @@ Open http://localhost:8000/docs for the OpenAPI console.
 The first boot creates `oqvian.db` and seeds the demo tenant
 **Rongdhonu Interiors Ltd.** (owner `arif@rongdhonu.com.bd` / `oqvian-demo`).
 Subsequent boots detect the existing data and skip seeding.
+Outside `ENV=development` the password is random unless `OQVIAN_DEMO_PASSWORD`
+is set.
 
 ### Seed on demand
 

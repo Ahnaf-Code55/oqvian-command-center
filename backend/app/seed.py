@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.security import hash_password
 from app.db.session import Base, SessionLocal, engine, init_models
 from app.models import (
@@ -143,7 +144,9 @@ async def seed(session: AsyncSession) -> dict[str, int]:
     )
     session.add(org)
 
-    bootstrap_password = os.environ.get("OQVIAN_DEMO_PASSWORD") or secrets.token_urlsafe(18)
+    # The documented demo password applies to local development only.
+    default_password = "oqvian-demo" if settings.env == "development" else secrets.token_urlsafe(18)
+    bootstrap_password = os.environ.get("OQVIAN_DEMO_PASSWORD") or default_password
 
     owner = User(
         email="arif@rongdhonu.com.bd",

@@ -2,8 +2,8 @@
 """Compile backend/app Python modules into stripped native ELF64 .so extensions.
 
 Pipeline:
-  1. Copy backend/app into the target staging directory (excluding seed.py,
-     tests, caches, and databases).
+  1. Copy backend/app into the target staging directory (excluding tests,
+     caches, and databases).
   2. Strip 100% of docstrings and comments via Python AST.
   3. Compile every non-empty .py module into a native ELF64 shared object (.so)
      via Cython + GCC (-O2 -s -g0 -fno-ident -fvisibility=hidden).
@@ -31,7 +31,7 @@ CythonOptions.docstrings = False
 CythonOptions.emit_code_comments = False
 
 
-EXCLUDED_FILES = {"seed.py"}
+EXCLUDED_FILES: set[str] = set()
 XOR_STRING_MODULES = {"orchestrator.py", "llm_gateway.py"}
 
 
