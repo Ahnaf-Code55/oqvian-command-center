@@ -61,7 +61,7 @@ export default function ConsultantPage() {
     setHistory((prev) => [{ id: Math.random().toString(36).slice(2, 8), question: trimmed, matched, at: new Date().toISOString() }, ...prev].slice(0, 8));
     if (!matched) {
       push({
-        title: "No grounded answer in the demo corpus",
+        title: "No grounded answer found",
         description: "This question needs a live LLM key and the business knowledge base. See the note below.",
         variant: "warning",
       });
@@ -142,11 +142,11 @@ export default function ConsultantPage() {
 
                 {match.answer.sections.map((section) => (
                   <div key={section.title} className="rounded-lg border border-border bg-surface-2/40 p-3.5">
-                    <p className="text-[12.5px] font-semibold">{section.title}</p>
+                    <p className="text-[12.5px] font-medium">{section.title}</p>
                     <p className="mt-1 whitespace-pre-line text-[12px] leading-5 text-muted">{section.body}</p>
                     {section.refs && section.refs.length > 0 && (
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        <span className="text-[10px] uppercase tracking-[0.07em] text-muted-2">References</span>
+                        <span className="text-[10px] text-muted-2">References</span>
                         {section.refs.map((ref) => (
                           <Badge key={ref} tone="outline" className="font-mono">
                             {ref}
@@ -189,7 +189,7 @@ export default function ConsultantPage() {
 
           {submitted && !match && (
             <Card>
-              <CardHeader title="No grounded answer in the demo corpus" subtitle="This is expected behaviour in the demo workspace." icon={<CircleHelp className="size-4" />} />
+              <CardHeader title="No grounded answer found" icon={<CircleHelp className="size-4" />} />
               <CardBody className="space-y-3 text-[12px] leading-5 text-muted">
                 <p>
                   The consultant answers only from the business knowledge base and the numbers in this workspace. The demo
@@ -246,7 +246,7 @@ export default function ConsultantPage() {
                 { step: "Disclose", detail: "Confidence, data basis and assumptions are shown with every answer." },
               ].map((item) => (
                 <div key={item.step} className="flex gap-3">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-[11px] font-semibold text-primary">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-[11px] font-medium text-primary">
                     {item.step[0]}
                   </span>
                   <div>

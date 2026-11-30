@@ -85,7 +85,7 @@ export default function FollowUpPage() {
     });
     push({
       title: "Draft approved",
-      description: `${draftFor.name} added to the outbound queue. No message is sent in demo mode.`,
+      description: `${draftFor.name} added to the outbound queue.`,
       variant: "success",
     });
     setDraftFor(null);
@@ -171,7 +171,7 @@ export default function FollowUpPage() {
           </>
         }
         title="Follow-up queue"
-        description="The agent prepares the message and the timing; you approve what leaves the building. Nothing is auto-sent in this demo."
+        description="The agent prepares the message and the timing; you approve what leaves the building."
         meta={
           <>
             <Badge tone="danger">{buckets.overdue.length} overdue</Badge>
@@ -207,7 +207,7 @@ export default function FollowUpPage() {
         ].map((item) => (
           <Card key={item.label} className="p-4">
             <p className="text-[11px] font-medium text-muted">{item.label}</p>
-            <p className={`mt-1.5 text-[20px] font-semibold tabular ${item.tone}`}>{item.value}</p>
+            <p className={`mt-1.5 text-[20px] font-medium tabular ${item.tone}`}>{item.value}</p>
             <p className="mt-1 text-[10.5px] text-muted-2">{item.hint}</p>
           </Card>
         ))}

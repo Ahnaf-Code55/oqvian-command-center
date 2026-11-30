@@ -141,7 +141,7 @@ export default function AutomationPage() {
               <span className="text-muted-2">{item.icon}</span>
               {item.label}
             </div>
-            <p className="mt-2 text-[21px] font-semibold tabular tracking-[-0.02em]">{item.value}</p>
+            <p className="mt-2 text-[21px] font-medium tabular tracking-[-0.02em]">{item.value}</p>
             <p className="mt-0.5 text-[10px] text-muted-2">{item.hint}</p>
           </Card>
         ))}
@@ -156,7 +156,7 @@ export default function AutomationPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="text-[12.5px] font-semibold">{workflow.name}</p>
+                      <p className="text-[12.5px] font-medium">{workflow.name}</p>
                       <Badge tone={workflowStatusTone[workflow.status]}>{workflow.status}</Badge>
                       <Badge tone="outline">{workflow.triggerType}</Badge>
                     </div>
@@ -188,8 +188,8 @@ export default function AutomationPage() {
                     icon={<Play className="size-3.5" />}
                     onClick={() =>
                       push({
-                        title: "Demo dry run",
-                        description: `${workflow.name} was simulated locally. No external call or real action was taken.`,
+                        title: "Dry run",
+                        description: `${workflow.name} ran as a dry run.`,
                         variant: "info",
                       })
                     }

@@ -112,14 +112,14 @@ export function CallDetailSheet({
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-lg border border-border bg-surface p-2.5">
-              <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Direction</p>
+              <p className="text-[10px] text-muted-2">Direction</p>
               <p className="mt-1 flex items-center gap-1.5 text-[12px] font-medium">
                 {call.direction === "inbound" ? <PhoneIncoming className="size-3.5" /> : <PhoneOutgoing className="size-3.5" />}
                 {call.direction}
               </p>
             </div>
             <div className="rounded-lg border border-border bg-surface p-2.5">
-              <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Duration</p>
+              <p className="text-[10px] text-muted-2">Duration</p>
               <p className="mt-1 text-[12px] font-medium tabular">{call.durationSec ? formatDuration(call.durationSec) : "—"}</p>
             </div>
           </div>
@@ -149,7 +149,7 @@ export function CallDetailSheet({
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <p className="text-[12px] font-semibold">Transcript</p>
+              <p className="text-[12px] font-medium">Transcript</p>
               <Badge tone={call.consent ? "outline" : "warning"}>
                 {call.consent ? "consented" : "not recorded"}
               </Badge>

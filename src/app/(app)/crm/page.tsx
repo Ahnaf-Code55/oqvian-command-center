@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { startTransition, useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -44,87 +44,110 @@ const retention = (() => {
   }));
 })();
 
+const CRM_RANGE_TABS = [
+  { id: "90" as const, label: "90 days" },
+  { id: "365" as const, label: "12 months" },
+];
+const RETENTION_SERIES = [
+  { key: "cohort", label: "Still active", color: "var(--chart-1)" },
+  { key: "repeat", label: "Repeat projects", color: "var(--chart-2)" },
+];
+const TOTAL_VALUE = customersSeed.reduce((sum, customer) => sum + customer.lifetimeValueBdt, 0);
+const REPEAT_RATE = (customersSeed.filter((customer) => customer.orders >= 2).length / customersSeed.length) * 100;
+const AVG_VALUE = TOTAL_VALUE / customersSeed.length;
+const TOP_CRM_CUSTOMERS = [...customersSeed].sort((a, b) => b.lifetimeValueBdt - a.lifetimeValueBdt).slice(0, 8);
+const SEGMENTS_DATA = (() => {
+  const map = new Map<Customer["segment"], { count: number; value: number }>();
+  customersSeed.forEach((customer) => {
+    const entry = map.get(customer.segment) ?? { count: 0, value: 0 };
+    entry.count += 1;
+    entry.value += customer.lifetimeValueBdt;
+    map.set(customer.segment, entry);
+  });
+  return [...map.entries()].map(([segment, data], index) => ({
+    name: segmentMeta[segment].label,
+    value: data.value,
+    count: data.count,
+    color: ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"][index % 5],
+  }));
+})();
+const SEGMENTS_LEGEND = SEGMENTS_DATA.map((segment) => ({
+  label: `${segment.name} (${segment.count})`,
+  value: formatBdt(segment.value, { compact: true }),
+  color: segment.color,
+}));
+const FMT_PCT = (value: number) => `${value}%`;
+const FMT_COMPACT_BDT = (value: number) => formatBdt(value, { compact: true });
+
+const CRM_COLUMNS: Column<Customer>[] = [
+  {
+    id: "name",
+    header: "Customer",
+    cell: (row) => (
+      <div className="flex items-center gap-2">
+        <Avatar name={row.name} size={28} tone={row.segment === "high_value" ? "success" : "primary"} />
+        <div className="min-w-0">
+          <p className="truncate text-[12px] font-medium">{row.name}</p>
+          <p className="truncate text-[10.5px] text-muted-2">{row.location}</p>
+        </div>
+      </div>
+    ),
+    accessor: (row) => row.name,
+  },
+  {
+    id: "segment",
+    header: "Segment",
+    width: "120px",
+    cell: (row) => <Badge tone={segmentMeta[row.segment].tone}>{segmentMeta[row.segment].label}</Badge>,
+    accessor: (row) => row.segment,
+  },
+  {
+    id: "orders",
+    header: "Projects",
+    align: "right",
+    width: "85px",
+    cell: (row) => <span className="tabular text-[11.5px]">{row.orders}</span>,
+    accessor: (row) => row.orders,
+  },
+  {
+    id: "value",
+    header: "Lifetime value",
+    align: "right",
+    width: "120px",
+    cell: (row) => <span className="tabular text-[11.5px]">{formatBdt(row.lifetimeValueBdt, { compact: true })}</span>,
+    accessor: (row) => row.lifetimeValueBdt,
+  },
+  {
+    id: "sentiment",
+    header: "Sentiment",
+    align: "right",
+    width: "105px",
+    cell: (row) => (
+      <Badge tone={row.sentiment === "positive" ? "success" : row.sentiment === "negative" ? "danger" : "neutral"}>{row.sentiment}</Badge>
+    ),
+    accessor: (row) => row.sentiment,
+  },
+  {
+    id: "since",
+    header: "Customer since",
+    align: "right",
+    width: "120px",
+    cell: (row) => <span className="text-[10.5px] text-muted-2">{formatDate(row.since, { short: true })}</span>,
+    accessor: (row) => row.since,
+  },
+];
+
 export default function CrmPage() {
   const router = useRouter();
   const [range, setRange] = useState<"90" | "365">("90");
 
-  const totalValue = customersSeed.reduce((sum, customer) => sum + customer.lifetimeValueBdt, 0);
-  const repeatRate = (customersSeed.filter((customer) => customer.orders >= 2).length / customersSeed.length) * 100;
-  const avgValue = totalValue / customersSeed.length;
-
-  const segments = useMemo(() => {
-    const map = new Map<Customer["segment"], { count: number; value: number }>();
-    customersSeed.forEach((customer) => {
-      const entry = map.get(customer.segment) ?? { count: 0, value: 0 };
-      entry.count += 1;
-      entry.value += customer.lifetimeValueBdt;
-      map.set(customer.segment, entry);
-    });
-    return [...map.entries()].map(([segment, data], index) => ({
-      name: segmentMeta[segment].label,
-      value: data.value,
-      count: data.count,
-      color: ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"][index % 5],
-    }));
-  }, []);
-
-  const columns: Column<Customer>[] = [
-    {
-      id: "name",
-      header: "Customer",
-      cell: (row) => (
-        <div className="flex items-center gap-2">
-          <Avatar name={row.name} size={28} tone={row.segment === "high_value" ? "success" : "primary"} />
-          <div className="min-w-0">
-            <p className="truncate text-[12px] font-medium">{row.name}</p>
-            <p className="truncate text-[10.5px] text-muted-2">{row.location}</p>
-          </div>
-        </div>
-      ),
-      accessor: (row) => row.name,
-    },
-    {
-      id: "segment",
-      header: "Segment",
-      width: "120px",
-      cell: (row) => <Badge tone={segmentMeta[row.segment].tone}>{segmentMeta[row.segment].label}</Badge>,
-      accessor: (row) => row.segment,
-    },
-    {
-      id: "orders",
-      header: "Projects",
-      align: "right",
-      width: "85px",
-      cell: (row) => <span className="tabular text-[11.5px]">{row.orders}</span>,
-      accessor: (row) => row.orders,
-    },
-    {
-      id: "value",
-      header: "Lifetime value",
-      align: "right",
-      width: "120px",
-      cell: (row) => <span className="tabular text-[11.5px]">{formatBdt(row.lifetimeValueBdt, { compact: true })}</span>,
-      accessor: (row) => row.lifetimeValueBdt,
-    },
-    {
-      id: "sentiment",
-      header: "Sentiment",
-      align: "right",
-      width: "105px",
-      cell: (row) => (
-        <Badge tone={row.sentiment === "positive" ? "success" : row.sentiment === "negative" ? "danger" : "neutral"}>{row.sentiment}</Badge>
-      ),
-      accessor: (row) => row.sentiment,
-    },
-    {
-      id: "since",
-      header: "Customer since",
-      align: "right",
-      width: "120px",
-      cell: (row) => <span className="text-[10.5px] text-muted-2">{formatDate(row.since, { short: true })}</span>,
-      accessor: (row) => row.since,
-    },
-  ];
+  const totalValue = TOTAL_VALUE;
+  const repeatRate = REPEAT_RATE;
+  const avgValue = AVG_VALUE;
+  const openCustomer = useCallback(
+    (row: Customer) => startTransition(() => router.push(`/crm/profiles/${row.id}`)),
+    [router],
+  );
 
   return (
     <>
@@ -145,15 +168,7 @@ export default function CrmPage() {
         }
         actions={
           <>
-            <Tabs
-              value={range}
-              onValueChange={setRange}
-              size="sm"
-              tabs={[
-                { id: "90", label: "90 days" },
-                { id: "365", label: "12 months" },
-              ]}
-            />
+            <Tabs value={range} onValueChange={setRange} size="sm" tabs={CRM_RANGE_TABS} />
             <Link href="/crm/contacts">
               <Button size="sm" variant="primary" icon={<Users className="size-3.5" />}>All contacts</Button>
             </Link>
@@ -177,7 +192,7 @@ export default function CrmPage() {
               </span>
               <Delta value={item.delta} />
             </div>
-            <p className="mt-2 text-[21px] font-semibold tabular tracking-[-0.02em]">{item.value}</p>
+            <p className="mt-2 text-[21px] font-medium tabular tracking-[-0.02em]">{item.value}</p>
             <p className="mt-0.5 truncate text-[10px] text-muted-2">{item.hint}</p>
           </Card>
         ))}
@@ -191,43 +206,37 @@ export default function CrmPage() {
               data={retention}
               xKey="month"
               height={250}
-              series={[
-                { key: "cohort", label: "Still active", color: "var(--chart-1)" },
-                { key: "repeat", label: "Repeat projects", color: "var(--chart-2)" },
-              ]}
-              fmt={(value) => `${value}%`}
+              series={RETENTION_SERIES}
+              fmt={FMT_PCT}
             />
             <div className="mt-3 grid grid-cols-3 gap-3 border-t border-border pt-3 text-[11px]">
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Best cohort</p>
+                <p className="text-[10px] text-muted-2">Best cohort</p>
                 <p className="font-medium">M1 · 88% active</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Referral share</p>
+                <p className="text-[10px] text-muted-2">Referral share</p>
                 <p className="font-medium">18% of wins</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Avg. repeat gap</p>
+                <p className="text-[10px] text-muted-2">Avg. repeat gap</p>
                 <p className="font-medium">14 months</p>
               </div>
             </div>
           </CardBody>
         </Card>
 
-        <Card>
+        <Card className="card-contain">
           <CardHeader title="Value by segment" subtitle="Where lifetime value sits." icon={<Layers className="size-4" />} />
           <CardBody>
-            <DonutSplit data={segments} height={190} centerLabel="customers" centerValue={String(customersSeed.length)} fmt={(value) => formatBdt(value, { compact: true })} />
-            <ChartLegend
-              className="mt-2"
-              items={segments.map((segment) => ({ label: `${segment.name} (${segment.count})`, value: formatBdt(segment.value, { compact: true }), color: segment.color }))}
-            />
+            <DonutSplit data={SEGMENTS_DATA} height={190} centerLabel="customers" centerValue={String(customersSeed.length)} fmt={FMT_COMPACT_BDT} />
+            <ChartLegend className="mt-2" items={SEGMENTS_LEGEND} />
           </CardBody>
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[1.5fr_1fr]">
-        <Card>
+      <div className="below-fold mt-4 grid gap-4 xl:grid-cols-[1.5fr_1fr]">
+        <Card className="card-contain">
           <CardHeader
             title="Highest lifetime value"
             subtitle="Click a customer to open the full profile."
@@ -239,11 +248,11 @@ export default function CrmPage() {
             }
           />
           <DataTable
-            data={[...customersSeed].sort((a, b) => b.lifetimeValueBdt - a.lifetimeValueBdt).slice(0, 8)}
-            columns={columns}
+            data={TOP_CRM_CUSTOMERS}
+            columns={CRM_COLUMNS}
             pageSize={8}
             dense
-            onRowClick={(row) => router.push(`/crm/profiles/${row.id}`)}
+            onRowClick={openCustomer}
           />
         </Card>
 

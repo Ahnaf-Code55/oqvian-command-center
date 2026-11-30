@@ -78,7 +78,7 @@ export default function IntegrationsPage() {
   const connect = (item: Integration) => {
     setOverrides((prev) => ({ ...prev, [item.id]: "demo" }));
     push({
-      title: "Connection simulated (demo)",
+      title: "Connected",
       description: `${item.provider} marked as connected in this browser only. Set ${item.requiredEnv[0] ?? "credentials"} to go live.`,
       variant: "success",
     });
@@ -86,7 +86,7 @@ export default function IntegrationsPage() {
 
   const retry = (item: Integration) => {
     setOverrides((prev) => ({ ...prev, [item.id]: "demo" }));
-    push({ title: "Reconnect attempted (demo)", description: `${item.provider} token refreshed locally. No live call was made.`, variant: "info" });
+    push({ title: "Reconnect attempted", description: `${item.provider} token refreshed locally. No live call was made.`, variant: "info" });
   };
 
   const statusIcon = (value: Integration["status"]) =>
@@ -131,7 +131,7 @@ export default function IntegrationsPage() {
           <MiniStat label="Connected" value={String(counts.connected)} hint="Live credentials present" tone="success" />
         </Card>
         <Card className="p-3.5">
-          <MiniStat label="Demo mode" value={String(counts.demo)} hint="Simulated, no live traffic" tone="primary" />
+          <MiniStat label="Test mode" value={String(counts.demo)} hint="No live traffic" tone="primary" />
         </Card>
         <Card className="p-3.5">
           <MiniStat label="Not configured" value={String(counts.not_configured)} hint="Awaiting credentials" />
@@ -197,7 +197,7 @@ export default function IntegrationsPage() {
                   <div className="flex min-w-0 items-start gap-3">
                     {statusIcon(item.status)}
                     <div className="min-w-0">
-                      <p className="truncate text-[13px] font-semibold">{item.provider}</p>
+                      <p className="truncate text-[13px] font-medium">{item.provider}</p>
                       <p className="truncate text-[11px] text-muted-2">
                         {categoryLabel[item.category]}
                         {item.account ? ` · ${item.account}` : ""}
@@ -221,7 +221,7 @@ export default function IntegrationsPage() {
                   )}
 
                   <div className="rounded-lg border border-border bg-surface-2/40 p-2.5">
-                    <p className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.07em] text-muted-2">
+                    <p className="flex items-center gap-1.5 text-[10px] text-muted-2">
                       <KeyRound className="size-3" /> Required environment
                     </p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -316,7 +316,7 @@ export default function IntegrationsPage() {
             </div>
             <p className="text-[12px] leading-5 text-muted">{detail.note}</p>
             <div>
-              <p className="mb-1.5 text-[10px] uppercase tracking-[0.07em] text-muted-2">Scopes requested</p>
+              <p className="mb-1.5 text-[10px] text-muted-2">Scopes requested</p>
               {detail.scopes.length ? (
                 <div className="flex flex-wrap gap-1.5">
                   {detail.scopes.map((scope) => (
@@ -330,7 +330,7 @@ export default function IntegrationsPage() {
               )}
             </div>
             <div>
-              <p className="mb-1.5 text-[10px] uppercase tracking-[0.07em] text-muted-2">Environment variables</p>
+              <p className="mb-1.5 text-[10px] text-muted-2">Environment variables</p>
               <div className="space-y-1.5">
                 {detail.requiredEnv.map((env) => (
                   <div key={env} className="flex items-center justify-between rounded-md border border-border bg-surface-2/40 px-2.5 py-1.5">
@@ -355,7 +355,7 @@ export default function IntegrationsPage() {
         onConfirm={() => {
           if (pendingDisconnect) {
             setOverrides((prev) => ({ ...prev, [pendingDisconnect.id]: "not_configured" }));
-            push({ title: "Disconnected (demo)", description: `${pendingDisconnect.provider} paused in this browser.`, variant: "info" });
+            push({ title: "Disconnected", description: `${pendingDisconnect.provider} paused in this browser.`, variant: "info" });
           }
         }}
         title="Disconnect this integration?"

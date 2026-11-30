@@ -105,7 +105,7 @@ export function LeadDetailSheet({
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[10px] text-muted-2">
-            Consent {lead.consent ? "granted" : "not granted"} · demo record
+            Consent {lead.consent ? "granted" : "not granted"}
           </p>
           <div className="flex items-center gap-2">
             <Button
@@ -131,15 +131,15 @@ export function LeadDetailSheet({
       <div className="space-y-4">
         <div className="grid grid-cols-3 gap-2">
           <div className="rounded-lg border border-border bg-surface p-2.5">
-            <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Lead score</p>
-            <p className="mt-1 text-[16px] font-semibold tabular">{lead.score}<span className="text-[11px] font-normal text-muted-2">/100</span></p>
+            <p className="text-[10px] text-muted-2">Lead score</p>
+            <p className="mt-1 text-[16px] font-medium tabular">{lead.score}<span className="text-[11px] font-normal text-muted-2">/100</span></p>
           </div>
           <div className="rounded-lg border border-border bg-surface p-2.5">
-            <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Value</p>
-            <p className="mt-1 truncate text-[16px] font-semibold tabular">{formatBdt(lead.valueBdt, { compact: true })}</p>
+            <p className="text-[10px] text-muted-2">Value</p>
+            <p className="mt-1 truncate text-[16px] font-medium tabular">{formatBdt(lead.valueBdt, { compact: true })}</p>
           </div>
           <div className="rounded-lg border border-border bg-surface p-2.5">
-            <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Source</p>
+            <p className="text-[10px] text-muted-2">Source</p>
             <p className="mt-1 truncate text-[13px] font-medium">{lead.source}</p>
           </div>
         </div>
@@ -265,7 +265,7 @@ export function LeadDetailSheet({
         </Card>
 
         <div>
-          <p className="mb-2 text-[12px] font-semibold">Notes</p>
+          <p className="mb-2 text-[12px] font-medium">Notes</p>
           <ul className="space-y-2">
             {lead.notes.map((entry, index) => (
               <li key={index} className="rounded-lg border border-border bg-surface p-2.5">

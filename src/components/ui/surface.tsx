@@ -1,8 +1,8 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------------- card */
-export function Card({
+export const Card = memo(function Card({
   children,
   className,
   hover,
@@ -24,9 +24,9 @@ export function Card({
       {children}
     </Tag>
   );
-}
+});
 
-export function CardHeader({
+export const CardHeader = memo(function CardHeader({
   title,
   subtitle,
   actions,
@@ -56,39 +56,39 @@ export function CardHeader({
           </span>
         )}
         <div className="min-w-0">
-          <h3 className="text-[13.5px] font-semibold leading-5 tracking-[-0.01em] text-foreground">
+          <h3 className="text-[13.5px] font-medium leading-5 tracking-[-0.01em] text-foreground">
             {title}
           </h3>
           {subtitle && (
-            <p className="mt-0.5 text-[11.5px] leading-4 text-muted">{subtitle}</p>
+            <p className="mt-0.5 truncate text-[11.5px] leading-4 text-muted">{subtitle}</p>
           )}
         </div>
       </div>
       {actions && <div className="flex shrink-0 items-center gap-1.5">{actions}</div>}
     </div>
   );
-}
+});
 
-export function CardBody({ children, className }: { children: ReactNode; className?: string }) {
+export const CardBody = memo(function CardBody({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn("p-5", className)}>{children}</div>;
-}
+});
 
-export function CardFooter({ children, className }: { children: ReactNode; className?: string }) {
+export const CardFooter = memo(function CardFooter({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className={cn("flex items-center justify-between gap-3 border-t border-border px-5 py-3", className)}>
       {children}
     </div>
   );
-}
+});
 
 /* --------------------------------------------------------------- page head */
-export function PageHeader({
-  eyebrow,
+export const PageHeader = memo(function PageHeader({
   title,
   description,
   actions,
   meta,
 }: {
+  /** @deprecated ignored: the top bar already shows where you are */
   eyebrow?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
@@ -98,26 +98,21 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
       <div className="min-w-0">
-        {eyebrow && (
-          <div className="mb-2 flex items-center gap-2 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-2">
-            {eyebrow}
-          </div>
-        )}
-        <h1 className="text-[22px] font-semibold leading-7 tracking-[-0.02em] text-foreground">
+        <h1 className="text-[22px] font-medium leading-7 tracking-[-0.02em] text-foreground">
           {title}
         </h1>
         {description && (
-          <p className="mt-1.5 max-w-3xl text-[13px] leading-5 text-muted">{description}</p>
+          <p className="mt-1.5 line-clamp-1 max-w-3xl text-[13px] leading-5 text-muted">{description}</p>
         )}
         {meta && <div className="mt-3 flex flex-wrap items-center gap-2">{meta}</div>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
-}
+});
 
 /* ------------------------------------------------------------------ delta */
-export function Delta({
+export const Delta = memo(function Delta({
   value,
   suffix = "",
   invert,
@@ -144,10 +139,10 @@ export function Delta({
       {suffix || "%"}
     </span>
   );
-}
+});
 
 /* ------------------------------------------------------------- empty state */
-export function EmptyState({
+export const EmptyState = memo(function EmptyState({
   icon,
   title,
   description,
@@ -172,10 +167,10 @@ export function EmptyState({
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
-}
+});
 
 /* ------------------------------------------------------------------ panel */
-export function Panel({
+export const Panel = memo(function Panel({
   children,
   className,
   title,
@@ -193,7 +188,7 @@ export function Panel({
       {(title || actions) && (
         <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
           <div>
-            {title && <h2 className="text-[13px] font-semibold">{title}</h2>}
+            {title && <h2 className="text-[13px] font-medium">{title}</h2>}
             {subtitle && <p className="text-[11.5px] text-muted">{subtitle}</p>}
           </div>
           {actions}
@@ -202,10 +197,10 @@ export function Panel({
       {children}
     </section>
   );
-}
+});
 
 /* ---------------------------------------------------------------- section */
-export function SectionTitle({
+export const SectionTitle = memo(function SectionTitle({
   title,
   subtitle,
   action,
@@ -217,10 +212,10 @@ export function SectionTitle({
   return (
     <div className="mb-3 flex items-end justify-between gap-3">
       <div>
-        <h2 className="text-[13px] font-semibold tracking-[-0.01em]">{title}</h2>
+        <h2 className="text-[13px] font-medium tracking-[-0.01em]">{title}</h2>
         {subtitle && <p className="mt-0.5 text-[11.5px] text-muted">{subtitle}</p>}
       </div>
       {action}
     </div>
   );
-}
+});

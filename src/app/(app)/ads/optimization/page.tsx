@@ -88,14 +88,14 @@ export default function OptimizationPage() {
         ].map((item) => (
           <Card key={item.label} className="p-4">
             <p className="text-[11px] font-medium text-muted">{item.label}</p>
-            <p className="mt-1.5 text-[20px] font-semibold tabular">{item.value}</p>
+            <p className="mt-1.5 text-[20px] font-medium tabular">{item.value}</p>
             <p className="mt-1 text-[10.5px] text-muted-2">{item.hint}</p>
           </Card>
         ))}
       </div>
 
       <div className="mt-4 flex items-center justify-between gap-2">
-        <p className="text-[12px] font-semibold">Recommendations</p>
+        <p className="text-[12px] font-medium">Recommendations</p>
         <Tabs
           value={filter}
           onValueChange={setFilter}
@@ -123,16 +123,16 @@ export default function OptimizationPage() {
                 <p className="text-[11.5px] leading-5 text-muted">{recommendation.detail}</p>
                 <div className="grid grid-cols-3 gap-2">
                   <div className="rounded-md border border-border bg-surface p-2">
-                    <p className="text-[9.5px] uppercase tracking-[0.06em] text-muted-2">Expected</p>
+                    <p className="text-[9.5px] text-muted-2">Expected</p>
                     <p className="mt-0.5 text-[10.5px] leading-3.5 text-foreground">{recommendation.impact}</p>
                   </div>
                   <div className="rounded-md border border-border bg-surface p-2">
-                    <p className="text-[9.5px] uppercase tracking-[0.06em] text-muted-2">Confidence</p>
-                    <p className="mt-0.5 text-[13px] font-semibold tabular">{Math.round(recommendation.confidence * 100)}%</p>
+                    <p className="text-[9.5px] text-muted-2">Confidence</p>
+                    <p className="mt-0.5 text-[13px] font-medium tabular">{Math.round(recommendation.confidence * 100)}%</p>
                   </div>
                   <div className="rounded-md border border-border bg-surface p-2">
-                    <p className="text-[9.5px] uppercase tracking-[0.06em] text-muted-2">Current CPL</p>
-                    <p className="mt-0.5 text-[13px] font-semibold tabular">{campaign.leads ? formatBdt(cpl(campaign), { precise: true }) : "—"}</p>
+                    <p className="text-[9.5px] text-muted-2">Current CPL</p>
+                    <p className="mt-0.5 text-[13px] font-medium tabular">{campaign.leads ? formatBdt(cpl(campaign), { precise: true }) : "—"}</p>
                   </div>
                 </div>
                 <div>

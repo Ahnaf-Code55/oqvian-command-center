@@ -15,9 +15,18 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+def _function_type_probe() -> None:
+    pass
+
+
 class Settings(BaseSettings):
+    # Cython-compiled methods are not plain functions, so pydantic has to be
+    # told to ignore their type or the compiled image fails at import.
     model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        ignored_types=(type(_function_type_probe),),
     )
 
     # ---------------------------------------------------------------- core
@@ -83,9 +92,16 @@ class Settings(BaseSettings):
     @classmethod
     def _reject_default_in_production(cls, value: str, info):
         env = (info.data or {}).get("env", "development")
-        if env == "production" and value in {"dev-only-change-me", "changeme"}:
-            raise ValueError("SECRET_KEY must be replaced before running in production")
+        if env == "production":
+            if value in {"dev-only-change-me", "changeme", "secret"} or len(value) < 32:
+                raise ValueError(
+                    "SECRET_KEY must be replaced with a random >=32-character secret in production"
+                )
         return value
+
+    @property
+    def is_production(self) -> bool:
+        return self.env == "production"
 
     @property
     def cors_origin_list(self) -> list[str]:

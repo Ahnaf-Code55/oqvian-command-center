@@ -127,7 +127,7 @@ export default function MarketingAnalyticsPage() {
           </>
         }
         title="Marketing analytics"
-        description="Reach, engagement and follower growth across the connected accounts. Publishing figures are demo — no live post was sent."
+        description="Reach, engagement and follower growth across the connected accounts."
         meta={
           <>
             <Badge tone="primary">{formatNumber(totals.reach)} total reach</Badge>
@@ -149,7 +149,7 @@ export default function MarketingAnalyticsPage() {
               <span className="text-muted-2">{item.icon}</span>
               {item.label}
             </div>
-            <p className="mt-2 text-[21px] font-semibold tabular tracking-[-0.02em]">{item.value}</p>
+            <p className="mt-2 text-[21px] font-medium tabular tracking-[-0.02em]">{item.value}</p>
             <p className="mt-0.5 text-[10px] text-muted-2">{item.hint}</p>
           </Card>
         ))}

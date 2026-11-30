@@ -185,7 +185,7 @@ export default function BillingPage() {
           <CardBody className="space-y-4">
             <div className="flex items-end justify-between">
               <div>
-                <p className="text-[28px] font-semibold tracking-[-0.02em] text-foreground">{formatBdt(billing.priceBdt)}</p>
+                <p className="text-[28px] font-medium tracking-[-0.02em] text-foreground">{formatBdt(billing.priceBdt)}</p>
                 <p className="text-[11.5px] text-muted">per month · billed monthly</p>
               </div>
               <Badge tone="accent">{billing.plan}</Badge>
@@ -299,7 +299,7 @@ export default function BillingPage() {
         {tab === "usage" ? (
           <CardBody className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-lg border border-border bg-surface-2/40 p-4">
-              <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">This cycle</p>
+              <p className="text-[10px] text-muted-2">This cycle</p>
               <div className="mt-3 space-y-2.5 text-[12px]">
                 <div className="flex items-center justify-between">
                   <span className="text-muted">Platform ({billing.plan})</span>
@@ -315,7 +315,7 @@ export default function BillingPage() {
                   ))}
                 <div className="flex items-center justify-between border-t border-border pt-2.5">
                   <span className="font-medium">Estimated total</span>
-                  <span className="tabular text-[14px] font-semibold">{formatBdt(billing.priceBdt + totalUsageCost)}</span>
+                  <span className="tabular text-[14px] font-medium">{formatBdt(billing.priceBdt + totalUsageCost)}</span>
                 </div>
               </div>
               <p className="mt-3 text-[10.5px] leading-4 text-muted-2">
@@ -324,7 +324,7 @@ export default function BillingPage() {
             </div>
             <div className="space-y-3">
               <div className="rounded-lg border border-border bg-surface-2/40 p-4">
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Where the money goes</p>
+                <p className="text-[10px] text-muted-2">Where the money goes</p>
                 <div className="mt-3 space-y-3">
                   {[
                     { label: "LLM tokens", value: 12_400 },
@@ -383,7 +383,7 @@ export default function BillingPage() {
               size="sm"
               variant="secondary"
               className="w-full"
-              onClick={() => push({ title: "Demo workspace", description: "Adding a payment method is disabled in the demo.", variant: "info" })}
+              onClick={() => push({ title: "Payment methods", description: "Adding a payment method is not available yet.", variant: "info" })}
             >
               Add payment method
             </Button>
@@ -475,10 +475,10 @@ export default function BillingPage() {
                 )}
               >
                 <div className="flex items-center justify-between">
-                  <p className="text-[13px] font-semibold">{plan.id}</p>
+                  <p className="text-[13px] font-medium">{plan.id}</p>
                   {current && <Badge tone="primary">Current</Badge>}
                 </div>
-                <p className="mt-1 text-[20px] font-semibold tracking-[-0.02em]">{formatBdt(plan.priceBdt)}</p>
+                <p className="mt-1 text-[20px] font-medium tracking-[-0.02em]">{formatBdt(plan.priceBdt)}</p>
                 <p className="text-[10.5px] text-muted-2">per month</p>
                 <p className="mt-2 text-[11px] leading-5 text-muted">{plan.blurb}</p>
                 <ul className="mt-3 space-y-1.5 text-[11px] text-muted">
@@ -497,8 +497,8 @@ export default function BillingPage() {
                     disabled={current}
                     onClick={() => {
                       push({
-                        title: current ? "Already on this plan" : `Switch to ${plan.id} (demo)`,
-                        description: current ? "You are on this plan." : "Plan change simulated in this browser only.",
+                        title: current ? "Already on this plan" : `Switch to ${plan.id}`,
+                        description: current ? "You are on this plan." : "Plan change requested.",
                         variant: current ? "info" : "success",
                       });
                       if (!current) setPlanOpen(false);

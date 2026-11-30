@@ -43,11 +43,24 @@ export interface DayPoint {
   revenue: number;
 }
 
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DHAKA_OFFSET_MS = 6 * 3_600_000;
+const dailySeriesCache = new Map<number, DayPoint[]>();
+
+function formatDhakaDayLabel(ms: number) {
+  const d = new Date(ms + DHAKA_OFFSET_MS);
+  const dd = d.getUTCDate();
+  return `${dd < 10 ? "0" : ""}${dd} ${SHORT_MONTHS[d.getUTCMonth()]}`;
+}
+
 export function buildDailySeries(days = 30): DayPoint[] {
+  const cached = dailySeriesCache.get(days);
+  if (cached) return cached;
   const rnd = seeded(20261110);
-  return Array.from({ length: days }, (_, index) => {
-    const date = new Date();
-    date.setDate(date.getDate() - (days - 1 - index));
+  const baseTime = Date.now();
+  const out = Array.from({ length: days }, (_, index) => {
+    const ts = baseTime - (days - 1 - index) * 86_400_000;
+    const date = new Date(ts);
     const weekday = date.getDay(); // 0 Sun … 6 Sat
     const weekendBoost = weekday === 5 || weekday === 6 ? 1.18 : weekday === 1 ? 1.06 : 0.94;
     const wave = 0.82 + 0.28 * Math.sin((index / days) * Math.PI * 2.4);
@@ -59,7 +72,7 @@ export function buildDailySeries(days = 30): DayPoint[] {
     const revenue = Math.round(qualified * (52_000 + rnd() * 46_000));
     return {
       date: date.toISOString(),
-      label: new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "short" }).format(date),
+      label: formatDhakaDayLabel(ts),
       leads,
       qualified,
       conversations,
@@ -68,6 +81,8 @@ export function buildDailySeries(days = 30): DayPoint[] {
       revenue,
     };
   });
+  dailySeriesCache.set(days, out);
+  return out;
 }
 
 export const dailySeries = buildDailySeries(30);

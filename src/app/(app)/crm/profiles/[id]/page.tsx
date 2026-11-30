@@ -135,7 +135,7 @@ export default function CustomerProfilePage() {
           <Avatar name={customer.name} size={56} tone={customer.segment === "high_value" ? "success" : "primary"} />
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-[20px] font-semibold tracking-[-0.02em]">{customer.name}</h1>
+              <h1 className="text-[20px] font-medium tracking-[-0.02em]">{customer.name}</h1>
               <Badge tone={segmentMeta[customer.segment].tone}>{segmentMeta[customer.segment].label}</Badge>
               <Badge tone={customer.sentiment === "positive" ? "success" : customer.sentiment === "negative" ? "danger" : "neutral"}>
                 {customer.sentiment} sentiment
@@ -203,7 +203,7 @@ export default function CustomerProfilePage() {
         {tab === "overview" && (
           <div className="grid gap-5 p-5 xl:grid-cols-2">
             <div>
-              <h3 className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold">
+              <h3 className="mb-2 flex items-center gap-1.5 text-[12px] font-medium">
                 <ShieldCheck className="size-3.5 text-muted-2" /> Contact details
               </h3>
               <dl>
@@ -225,7 +225,7 @@ export default function CustomerProfilePage() {
             </div>
 
             <div>
-              <h3 className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold">
+              <h3 className="mb-2 flex items-center gap-1.5 text-[12px] font-medium">
                 <Tag className="size-3.5 text-muted-2" /> Tags and preferences
               </h3>
               <div className="mb-4 flex flex-wrap gap-1.5">
@@ -237,7 +237,7 @@ export default function CustomerProfilePage() {
                 <Badge tone="primary">{customer.segment}</Badge>
               </div>
 
-              <h3 className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold">
+              <h3 className="mb-2 flex items-center gap-1.5 text-[12px] font-medium">
                 <Building className="size-3.5 text-muted-2" /> Projects
               </h3>
               <div className="space-y-2">

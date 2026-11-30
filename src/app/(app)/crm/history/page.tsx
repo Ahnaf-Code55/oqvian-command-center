@@ -162,8 +162,8 @@ export default function CrmHistoryPage() {
               {item.icon}
             </span>
             <div>
-              <p className="text-[10.5px] uppercase tracking-[0.07em] text-muted-2">{item.label}</p>
-              <p className="text-[18px] font-semibold tabular">{item.value}</p>
+              <p className="text-[10.5px] text-muted-2">{item.label}</p>
+              <p className="text-[18px] font-medium tabular">{item.value}</p>
             </div>
           </Card>
         ))}

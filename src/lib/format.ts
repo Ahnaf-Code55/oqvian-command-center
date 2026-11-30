@@ -53,24 +53,49 @@ export function formatPhone(raw: string) {
   return `+880 ${match[1]}-${match[2]}`;
 }
 
+const dateFullFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TZ,
+  day: "2-digit",
+  month: "long",
+  year: "numeric",
+});
+const dateShortFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TZ,
+  day: "2-digit",
+  month: "short",
+});
+const dateFullTimeFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TZ,
+  day: "2-digit",
+  month: "long",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: true,
+});
+const dateShortTimeFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TZ,
+  day: "2-digit",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: true,
+});
+const timeFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TZ,
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: true,
+});
+
 export function formatDate(iso: string, opts?: { time?: boolean; short?: boolean }) {
   const date = new Date(iso);
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: TZ,
-    day: "2-digit",
-    month: opts?.short ? "short" : "long",
-    year: opts?.short ? undefined : "numeric",
-    ...(opts?.time ? { hour: "2-digit", minute: "2-digit", hour12: true } : {}),
-  }).format(date);
+  if (opts?.short) return (opts.time ? dateShortTimeFmt : dateShortFmt).format(date);
+  return (opts?.time ? dateFullTimeFmt : dateFullFmt).format(date);
 }
 
 export function formatTime(iso: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: TZ,
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  }).format(new Date(iso));
+  return timeFmt.format(new Date(iso));
 }
 
 export function relativeTime(iso: string) {
@@ -85,24 +110,26 @@ export function relativeTime(iso: string) {
   return formatDate(iso, { short: true });
 }
 
+const BASE_NOW = Date.now();
+const BASE_MIDNIGHT_MS = (() => {
+  const d = new Date(BASE_NOW);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+})();
+
 export function daysAgo(n: number, hour = 10) {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  d.setHours(hour, (n * 17) % 60, 0, 0);
-  return d.toISOString();
+  const mins = ((n * 17) % 60 + 60) % 60;
+  return new Date(BASE_MIDNIGHT_MS - n * 86_400_000 + hour * 3_600_000 + mins * 60_000).toISOString();
 }
 
 export function hoursAgo(n: number) {
-  return new Date(Date.now() - n * 3600_000).toISOString();
+  return new Date(BASE_NOW - n * 3_600_000).toISOString();
 }
 
 export function minutesAgo(n: number) {
-  return new Date(Date.now() - n * 60_000).toISOString();
+  return new Date(BASE_NOW - n * 60_000).toISOString();
 }
 
 export function daysFromNow(n: number, hour = 11) {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  d.setHours(hour, 0, 0, 0);
-  return d.toISOString();
+  return new Date(BASE_MIDNIGHT_MS + n * 86_400_000 + hour * 3_600_000).toISOString();
 }

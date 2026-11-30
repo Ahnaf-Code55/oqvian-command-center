@@ -45,17 +45,21 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
+      ENV: ${ENV:-production}
       DATABASE_URL: postgresql+asyncpg://oqvian:${POSTGRES_PASSWORD:-change_me}@postgres:5432/oqvian
       REDIS_URL: redis://redis:6379/0
       CORS_ORIGINS: https://${DOMAIN:-localhost}
-      DEMO_MODE: ${DEMO_MODE:-true}
+      DEMO_MODE: ${DEMO_MODE:-false}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
-    volumes:
-      - ./backend:/app:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/v1/health/live"]
       interval: 30s
@@ -74,8 +78,13 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:3000/"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/"]
       interval: 30s
       timeout: 5s
       retries: 3

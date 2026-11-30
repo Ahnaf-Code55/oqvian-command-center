@@ -117,7 +117,6 @@ export default function VoicePage() {
         description="A Bangla-first receptionist that answers, qualifies and books. Every outbound call needs consent; refunds, discounts and delivery promises are handed to a human."
         meta={
           <>
-            <Badge tone="warning" dot>Provider in demo mode</Badge>
             <Badge tone="outline">Bangla + English</Badge>
             <SourceTag source="demo" />
           </>
@@ -148,7 +147,7 @@ export default function VoicePage() {
           { label: "Answered", value: String(stats.answeredToday), hint: `${Math.round((stats.answeredToday / stats.callsToday) * 100)}% answer rate`, icon: <PhoneIncoming className="size-3.5" /> },
           { label: "Missed", value: String(stats.missedToday), hint: "SMS follow-up queued", icon: <PhoneMissed className="size-3.5" /> },
           { label: "Appointments", value: String(stats.appointmentsToday), hint: `${voiceStats.conversionRate}% booked from calls`, icon: <CalendarCheck className="size-3.5" /> },
-          { label: "Voice cost", value: formatBdt(stats.costTodayBdt), hint: "At demo provider rates", icon: <Timer className="size-3.5" /> },
+          { label: "Voice cost", value: formatBdt(stats.costTodayBdt), hint: "Provider rates", icon: <Timer className="size-3.5" /> },
         ].map((item) => (
           <Card key={item.label} className="p-3.5">
             <div className="flex items-center justify-between gap-2">
@@ -158,7 +157,7 @@ export default function VoicePage() {
               </span>
               {item.label === "Calls handled" && <Delta value={6.2} />}
             </div>
-            <p className="mt-2 text-[21px] font-semibold tabular tracking-[-0.02em]">{item.value}</p>
+            <p className="mt-2 text-[21px] font-medium tabular tracking-[-0.02em]">{item.value}</p>
             <p className="mt-0.5 truncate text-[10px] text-muted-2">{item.hint}</p>
           </Card>
         ))}
@@ -195,7 +194,7 @@ export default function VoicePage() {
                 <div key={number.label} className="rounded-lg border border-border bg-surface p-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11.5px] font-medium">{number.label}</span>
-                    <Badge tone={number.status === "demo" ? "outline" : "neutral"}>{number.status === "demo" ? "Demo" : "Not configured"}</Badge>
+                    <Badge tone={number.status === "demo" ? "outline" : "neutral"}>{number.status === "demo" ? "Test line" : "Not configured"}</Badge>
                   </div>
                   <p className="mt-0.5 font-mono text-[11px] text-muted">{number.number}</p>
                   <p className="text-[10px] text-muted-2">{number.purpose}</p>

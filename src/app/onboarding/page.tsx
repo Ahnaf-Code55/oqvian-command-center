@@ -74,7 +74,7 @@ export default function OnboardingPage() {
 
   const finish = () => {
     push({
-      title: "Workspace set up (demo)",
+      title: "Workspace set up",
       description: `${enabledAgents} agents enabled and ${connected.length} channels marked connected in this browser.`,
       variant: "success",
     });
@@ -156,7 +156,7 @@ export default function OnboardingPage() {
         <div className="min-w-0">
           <div className="mb-5">
             <Badge tone="primary">Step {step} of 7</Badge>
-            <h1 className="mt-2 text-[22px] font-semibold tracking-[-0.02em] text-foreground">{stepMeta[step - 1].title}</h1>
+            <h1 className="mt-2 text-[22px] font-medium tracking-[-0.02em] text-foreground">{stepMeta[step - 1].title}</h1>
             <p className="mt-1 text-[12.5px] text-muted">{stepDescription(step)}</p>
           </div>
 

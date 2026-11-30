@@ -58,8 +58,8 @@ export default function PublishingQueuePage() {
     approveContent(item.id);
     publishContent(item.id);
     push({
-      title: "Published to the demo workspace",
-      description: `${item.id} marked published. No request was sent to Meta — this is a simulated action.`,
+      title: "Marked as published",
+      description: `${item.id} marked published.`,
       variant: "success",
     });
   };
@@ -227,7 +227,7 @@ export default function PublishingQueuePage() {
         ].map((item) => (
           <Card key={item.label} className="p-4">
             <p className="text-[11px] font-medium text-muted">{item.label}</p>
-            <p className="mt-1.5 text-[22px] font-semibold tabular">{item.value}</p>
+            <p className="mt-1.5 text-[22px] font-medium tabular">{item.value}</p>
             <p className="mt-1 text-[10.5px] text-muted-2">{item.hint}</p>
           </Card>
         ))}

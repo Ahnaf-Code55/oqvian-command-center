@@ -12,12 +12,15 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 import random
+import secrets
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.security import hash_password
 from app.db.session import Base, SessionLocal, engine, init_models
 from app.models import (
@@ -141,10 +144,14 @@ async def seed(session: AsyncSession) -> dict[str, int]:
     )
     session.add(org)
 
+    # The documented demo password applies to local development only.
+    default_password = "oqvian-demo" if settings.env == "development" else secrets.token_urlsafe(18)
+    bootstrap_password = os.environ.get("OQVIAN_DEMO_PASSWORD") or default_password
+
     owner = User(
         email="arif@rongdhonu.com.bd",
         full_name="Arif Rahman Chowdhury",
-        password_hash=hash_password("oqvian-demo"),
+        password_hash=hash_password(bootstrap_password),
         locale="bn",
         mfa_enabled=True,
         last_login_at=ago(hours=1),
@@ -160,7 +167,7 @@ async def seed(session: AsyncSession) -> dict[str, int]:
         ("Nabila Karim", "nabila@rongdhonu.com.bd", "manager"),
         ("Sabbir Hossain", "sabbir@rongdhonu.com.bd", "viewer"),
     ]:
-        member = User(email=email, full_name=name, password_hash=hash_password("oqvian-demo"), locale="bn")
+        member = User(email=email, full_name=name, password_hash=hash_password(bootstrap_password), locale="bn")
         session.add(member)
         await session.flush()
         session.add(Membership(user_id=member.id, tenant_id=org.id, role=role, accepted_at=ago(days=30)))

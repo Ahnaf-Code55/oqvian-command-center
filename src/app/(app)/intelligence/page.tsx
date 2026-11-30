@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -19,7 +19,7 @@ import { Card, CardBody, CardHeader, PageHeader, EmptyState } from "@/components
 import { Badge, Button, Progress } from "@/components/ui/primitives";
 import { Modal, Tabs } from "@/components/ui/overlay";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
-import { useAppStore, useToast } from "@/lib/store";
+import { useAppActions, useAppSelector, useToast } from "@/lib/store";
 import { agentsSeed, departments, masterOrchestrator, MODEL_LABELS } from "@/lib/data/agents";
 import { knowledgeDocsSeed, activitySeed } from "@/lib/data/ops";
 import { relativeTime, formatTime } from "@/lib/format";
@@ -35,21 +35,37 @@ const lanes = [
   { id: "learn", label: "Learning", detail: "Memory and rubric updates" },
 ];
 
+const INDEXED_DOCS = knowledgeDocsSeed.filter((doc) => doc.status === "indexed");
+
 export default function HeadquartersPage() {
   const { push } = useToast();
-  const { approvals, emergencyStopped, agents, setEmergencyStop, decideApproval } = useAppStore();
+  const approvals = useAppSelector((s) => s.approvals);
+  const emergencyStopped = useAppSelector((s) => s.emergencyStopped);
+  const agents = useAppSelector((s) => s.agents);
+  const { setEmergencyStop, decideApproval } = useAppActions();
   const [tab, setTab] = useState<"delegations" | "queue" | "context">("delegations");
   const [open, setOpen] = useState(false);
   const [objective, setObjective] = useState("Increase qualified Chattogram leads by 20% before 30 November without raising the daily ad cap.");
   const [priority, setPriority] = useState("normal");
-  const [instructions, setInstructions] = useState<{ id: string; text: string; at: string; priority: string }[]>([
+  const [instructions, setInstructions] = useState<{ id: string; text: string; at: string; priority: string }[]>(() => [
     { id: "IN-1", text: "Hold the awareness budget for Chattogram and add a second consultation day in Agrabad.", at: new Date(Date.now() - 5400_000).toISOString(), priority: "high" },
   ]);
 
-  const working = agents.filter((agent) => agent.status === "working");
-  const queued = agents.filter((agent) => agent.status === "idle" || agent.status === "approval");
-  const pending = approvals.filter((item) => item.status === "pending");
-  const indexedDocs = knowledgeDocsSeed.filter((doc) => doc.status === "indexed");
+  const { working, queued, deptCounts } = useMemo(() => {
+    const w: typeof agents = [];
+    const q: typeof agents = [];
+    const counts: Record<string, { total: number; active: number }> = {};
+    for (const agent of agents) {
+      if (agent.status === "working") w.push(agent);
+      else if (agent.status === "idle" || agent.status === "approval") q.push(agent);
+      const bucket = (counts[agent.department] ??= { total: 0, active: 0 });
+      bucket.total++;
+      if (agent.status === "working") bucket.active++;
+    }
+    return { working: w, queued: q, deptCounts: counts };
+  }, [agents]);
+  const pending = useMemo(() => approvals.filter((item) => item.status === "pending"), [approvals]);
+  const indexedDocs = INDEXED_DOCS;
 
   return (
     <>
@@ -101,7 +117,7 @@ export default function HeadquartersPage() {
                 <MiniStat label="Awaiting you" value={masterOrchestrator.awaitingApproval} tone="warning" />
               </div>
               <div className="mt-4 rounded-lg border border-border bg-surface-2/60 p-3">
-                <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-muted-2">Current plan</p>
+                <p className="text-[10px] font-medium text-muted-2">Current plan</p>
                 <p className="mt-1 text-[12px] leading-5 text-foreground">
                   Clear the overnight Messenger backlog, then run the 17–23 November content plan. Hold
                   outbound calling until telephony is verified — 3 leads are queued for consent-based
@@ -135,8 +151,7 @@ export default function HeadquartersPage() {
           <CardHeader title="Department agents" subtitle="Live status by department" icon={<Layers className="size-4" />} />
           <div className="divide-y divide-border">
             {departments.map((department) => {
-              const list = agents.filter((agent) => agent.department === department.id);
-              const active = list.filter((agent) => agent.status === "working").length;
+              const bucket = deptCounts[department.id] ?? { total: 0, active: 0 };
               return (
                 <Link key={department.id} href={`/agents/departments#${department.id}`} className="flex items-center gap-2.5 px-4 py-2.5 hover:bg-surface-2/60">
                   <span className="flex size-6 items-center justify-center rounded-md bg-surface-2 text-muted">
@@ -144,9 +159,9 @@ export default function HeadquartersPage() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[11.5px] font-medium">{department.name}</span>
-                    <span className="block text-[10px] text-muted-2">{list.length} agents · {active} working</span>
+                    <span className="block text-[10px] text-muted-2">{bucket.total} agents · {bucket.active} working</span>
                   </span>
-                  <span className={cn("size-1.5 rounded-full", active > 0 ? "bg-success live-dot" : "bg-muted-2/40")} />
+                  <span className={cn("size-1.5 rounded-full", bucket.active > 0 ? "bg-success live-dot" : "bg-muted-2/40")} />
                 </Link>
               );
             })}
@@ -166,7 +181,7 @@ export default function HeadquartersPage() {
               {lanes.map((lane, index) => (
                 <div key={lane.id} className="relative rounded-lg border border-border bg-surface p-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="flex size-5 items-center justify-center rounded-full bg-primary/12 text-[10px] font-semibold text-primary">{index + 1}</span>
+                    <span className="flex size-5 items-center justify-center rounded-full bg-primary/12 text-[10px] font-medium text-primary">{index + 1}</span>
                     {index < lanes.length - 1 && <ArrowRight className="hidden size-3 text-muted-2 sm:block" />}
                   </div>
                   <p className="mt-1.5 text-[11px] font-medium">{lane.label}</p>
@@ -234,7 +249,7 @@ export default function HeadquartersPage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left">
                 <thead>
-                  <tr className="border-b border-border bg-surface-2/40 text-[10px] uppercase tracking-[0.07em] text-muted-2">
+                  <tr className="border-b border-border bg-surface-2/40 text-[10px] text-muted-2">
                     <th className="px-4 py-2 font-medium">Agent</th>
                     <th className="px-4 py-2 font-medium">Current objective</th>
                     <th className="px-4 py-2 font-medium">Department</th>
@@ -297,7 +312,7 @@ export default function HeadquartersPage() {
               ].map((item) => (
                 <div key={item.label} className="bg-card p-3.5">
                   <p className="text-[10.5px] font-medium text-foreground">{item.label}</p>
-                  <p className="mt-1 text-[15px] font-semibold tabular">{item.value}</p>
+                  <p className="mt-1 text-[15px] font-medium tabular">{item.value}</p>
                   <p className="mt-0.5 text-[10px] text-muted-2">{item.detail}</p>
                 </div>
               ))}

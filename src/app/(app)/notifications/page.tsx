@@ -209,7 +209,7 @@ export default function NotificationsPage() {
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className={cn("text-[12.5px]", item.read ? "font-medium text-muted" : "font-semibold text-foreground")}>
+                          <p className={cn("text-[12.5px]", item.read ? "font-medium text-muted" : "font-medium text-foreground")}>
                             {item.title}
                           </p>
                           {!item.read && <span className="size-1.5 shrink-0 rounded-full bg-primary" />}
@@ -260,7 +260,7 @@ export default function NotificationsPage() {
             <CardBody className="space-y-2 text-[11.5px]">
               {[
                 ["In-app", "Connected", "text-success"],
-                ["Email", "Demo mode", "text-primary"],
+                ["Email", "Test mode", "text-primary"],
                 ["SMS", "Not configured", "text-muted"],
                 ["WhatsApp", "Not configured", "text-muted"],
               ].map(([label, value, tone]) => (

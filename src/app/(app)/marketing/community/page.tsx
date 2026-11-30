@@ -129,7 +129,7 @@ export default function CommunityPage() {
         ].map((item) => (
           <Card key={item.label} className="p-4">
             <p className="text-[11px] font-medium text-muted">{item.label}</p>
-            <p className="mt-1.5 text-[22px] font-semibold tabular">{item.value}</p>
+            <p className="mt-1.5 text-[22px] font-medium tabular">{item.value}</p>
             <p className="mt-1 text-[10.5px] text-muted-2">{item.hint}</p>
           </Card>
         ))}
@@ -171,7 +171,7 @@ export default function CommunityPage() {
                     active.id === comment.id ? "bg-primary-soft/50" : "hover:bg-surface-2/50",
                   )}
                 >
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-[10px] font-semibold">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-[10px] font-medium">
                     {comment.author.split(" ").map((part) => part[0]).slice(0, 2).join("")}
                   </span>
                   <span className="min-w-0 flex-1">
@@ -215,7 +215,7 @@ export default function CommunityPage() {
 
               {active.reply && (
                 <div className="rounded-lg border border-primary/20 bg-primary-soft/40 p-3">
-                  <p className="text-[10px] uppercase tracking-[0.07em] text-primary">Existing reply</p>
+                  <p className="text-[10px] text-primary">Existing reply</p>
                   <p className="mt-1 text-[11.5px] leading-5">{active.reply}</p>
                 </div>
               )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -21,7 +21,7 @@ import { Card, CardBody, CardHeader, PageHeader } from "@/components/ui/surface"
 import { Badge, Button, Separator } from "@/components/ui/primitives";
 import { Field, Input, SearchInput, Select, Textarea } from "@/components/ui/form";
 import { ConfirmDialog, Tabs } from "@/components/ui/overlay";
-import { useAppStore, useToast } from "@/lib/store";
+import { useAppActions, useAppSelector, useToast } from "@/lib/store";
 import { formatDate } from "@/lib/format";
 import { ProvenanceNote, SourceTag } from "@/components/domain/bits";
 import type { ContentItem } from "@/lib/types";
@@ -87,32 +87,89 @@ const captionLibrary: Record<string, { en: string; bn: string }> = {
   },
 };
 
+const LANG_TABS = [
+  { id: "en" as const, label: "English" },
+  { id: "bn" as const, label: "বাংলা" },
+];
+
+const DraftQueueItem = memo(function DraftQueueItem({
+  item,
+  isSelected,
+  onSelect,
+}: {
+  item: ContentItem;
+  isSelected: boolean;
+  onSelect: (item: ContentItem) => void;
+}) {
+  return (
+    <li>
+      <button
+        onClick={() => onSelect(item)}
+        className={cn(
+          "w-full px-3 py-2.5 text-left transition-colors",
+          isSelected ? "bg-primary-soft/60" : "hover:bg-surface-2/60",
+        )}
+      >
+        <div className="flex items-center gap-1.5">
+          <span
+            className={cn(
+              "size-1.5 shrink-0 rounded-full",
+              item.status === "published"
+                ? "bg-success"
+                : item.status === "scheduled"
+                  ? "bg-primary"
+                  : item.status === "in_review"
+                    ? "bg-accent"
+                    : item.status === "rejected"
+                      ? "bg-danger"
+                      : "bg-muted-2",
+            )}
+          />
+          <span className="truncate text-[11.5px] font-medium">{item.title}</span>
+        </div>
+        <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-2">
+          <span className="capitalize">{item.platform}</span>
+          <span>·</span>
+          <span>{item.scheduledFor ? formatDate(item.scheduledFor, { short: true }) : "unscheduled"}</span>
+        </div>
+      </button>
+    </li>
+  );
+});
+
 export default function ContentStudioPage() {
-  const { content, updateContent, approveContent, scheduleContent, publishContent, addContent, deleteContent } = useAppStore();
+  const content = useAppSelector((s) => s.content);
+  const { updateContent, approveContent, scheduleContent, publishContent, addContent, deleteContent } = useAppActions();
   const { push } = useToast();
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [statusFilter, setStatusFilter] = useState<"all" | ContentItem["status"]>("all");
   const [lang, setLang] = useState<"en" | "bn">("en");
   const [draft, setDraft] = useState<Draft>(() => fromItem(content[0]));
+  const deferredDraft = useDeferredValue(draft);
   const [generating, setGenerating] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const active = content.find((item) => item.id === draft.id);
+  const active = useMemo(() => content.find((item) => item.id === draft.id), [content, draft.id]);
+  const pendingApprovalCount = useMemo(
+    () => content.reduce((n, item) => n + (item.approval === "pending" ? 1 : 0), 0),
+    [content],
+  );
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     return content.filter((item) => {
       if (statusFilter !== "all" && item.status !== statusFilter) return false;
       if (!q) return true;
       return item.title.toLowerCase().includes(q) || item.category.toLowerCase().includes(q);
     });
-  }, [content, query, statusFilter]);
+  }, [content, deferredQuery, statusFilter]);
 
-  const select = (item: ContentItem) => {
+  const select = useCallback((item: ContentItem) => {
     setDraft(fromItem(item));
     setLang(item.captionBn ? "bn" : "en");
-  };
+  }, []);
 
   const createNew = () => {
     const id = `CT-${Math.floor(3200 + Math.random() * 700)}`;
@@ -132,7 +189,7 @@ export default function ContentStudioPage() {
       scheduledFor: now.toISOString(),
       agentSlug: "ai-copywriter",
       category: "Transformation",
-      accent: "from-sky-500/25 to-violet-700/10",
+      accent: "bg-surface-3",
     };
     addContent(item);
     setDraft({ ...fromItem(item), isNew: true });
@@ -155,7 +212,7 @@ export default function ContentStudioPage() {
     };
     updateContent(draft.id, next);
     setDraft({ ...draft, isNew: false });
-    push({ title: "Draft saved", description: `${draft.id} · ${draft.title}. Stored in this browser's demo state.`, variant: "success" });
+    push({ title: "Draft saved", description: `${draft.id} · ${draft.title}.`, variant: "success" });
   };
 
   const generate = () => {
@@ -174,28 +231,31 @@ export default function ContentStudioPage() {
     }, 700);
   };
 
-  const checks = [
-    {
-      label: "No discount-led hook",
-      pass: !/discount|ছাড়|off\b|TK off/i.test(`${draft.caption} ${draft.captionBn}`),
-      detail: "Brand policy CP-4 forbids price-led openings.",
-    },
-    {
-      label: "Client permission recorded",
-      pass: draft.category !== "Client story" || Boolean(active?.approval === "approved"),
-      detail: "Client stories need written photo permission before approval.",
-    },
-    {
-      label: "Both languages present",
-      pass: Boolean(draft.caption.trim() && draft.captionBn.trim()),
-      detail: "Bangla and English are both customer-facing languages.",
-    },
-    {
-      label: "Within channel limits",
-      pass: draft.caption.length <= 2200,
-      detail: `${draft.caption.length} / 2,200 characters (Instagram).`,
-    },
-  ];
+  const checks = useMemo(
+    () => [
+      {
+        label: "No discount-led hook",
+        pass: !/discount|ছাড়|off\b|TK off/i.test(`${deferredDraft.caption} ${deferredDraft.captionBn}`),
+        detail: "Brand policy CP-4 forbids price-led openings.",
+      },
+      {
+        label: "Client permission recorded",
+        pass: deferredDraft.category !== "Client story" || Boolean(active?.approval === "approved"),
+        detail: "Client stories need written photo permission before approval.",
+      },
+      {
+        label: "Both languages present",
+        pass: Boolean(deferredDraft.caption.trim() && deferredDraft.captionBn.trim()),
+        detail: "Bangla and English are both customer-facing languages.",
+      },
+      {
+        label: "Within channel limits",
+        pass: deferredDraft.caption.length <= 2200,
+        detail: `${deferredDraft.caption.length} / 2,200 characters (Instagram).`,
+      },
+    ],
+    [deferredDraft.caption, deferredDraft.captionBn, deferredDraft.category, active?.approval],
+  );
   const blocked = checks.some((check) => !check.pass);
 
   return (
@@ -212,7 +272,7 @@ export default function ContentStudioPage() {
           <>
             <Badge tone="primary" dot>AI Copywriter ready</Badge>
             <SourceTag source="demo" />
-            <span className="text-[11px] text-muted-2">{content.length} items · {content.filter((item) => item.approval === "pending").length} awaiting approval</span>
+            <span className="text-[11px] text-muted-2">{content.length} items · {pendingApprovalCount} awaiting approval</span>
           </>
         }
         actions={
@@ -254,38 +314,7 @@ export default function ContentStudioPage() {
               <li className="px-3 py-10 text-center text-[11px] text-muted">No content matches this filter.</li>
             )}
             {filtered.map((item) => (
-              <li key={item.id}>
-                <button
-                  onClick={() => select(item)}
-                  className={cn(
-                    "w-full px-3 py-2.5 text-left transition-colors",
-                    draft.id === item.id ? "bg-primary-soft/60" : "hover:bg-surface-2/60",
-                  )}
-                >
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={cn(
-                        "size-1.5 shrink-0 rounded-full",
-                        item.status === "published"
-                          ? "bg-success"
-                          : item.status === "scheduled"
-                            ? "bg-primary"
-                            : item.status === "in_review"
-                              ? "bg-accent"
-                              : item.status === "rejected"
-                                ? "bg-danger"
-                                : "bg-muted-2",
-                      )}
-                    />
-                    <span className="truncate text-[11.5px] font-medium">{item.title}</span>
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-2">
-                    <span className="capitalize">{item.platform}</span>
-                    <span>·</span>
-                    <span>{item.scheduledFor ? formatDate(item.scheduledFor, { short: true }) : "unscheduled"}</span>
-                  </div>
-                </button>
-              </li>
+              <DraftQueueItem key={item.id} item={item} isSelected={draft.id === item.id} onSelect={select} />
             ))}
           </ul>
         </Card>
@@ -318,15 +347,7 @@ export default function ContentStudioPage() {
 
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                <Tabs
-                  value={lang}
-                  onValueChange={setLang}
-                  size="sm"
-                  tabs={[
-                    { id: "en", label: "English" },
-                    { id: "bn", label: "বাংলা" },
-                  ]}
-                />
+                <Tabs value={lang} onValueChange={setLang} size="sm" tabs={LANG_TABS} />
                 <Badge tone="outline"><Languages className="size-2.5" /> bilingual</Badge>
               </div>
               <Button size="xs" variant="ghost" icon={<Sparkles className="size-3" />} loading={generating} onClick={generate}>
@@ -401,7 +422,7 @@ export default function ContentStudioPage() {
             <div className="rounded-lg border border-border bg-surface p-3">
               <p className="text-[11px] font-medium">Media</p>
               <div className="mt-2 flex items-center gap-3">
-                <div className={cn("flex h-16 w-24 items-center justify-center rounded-md bg-gradient-to-br", draft.accent)}>
+                <div className={cn("flex h-16 w-24 items-center justify-center rounded-md", draft.accent)}>
                   {draft.mediaKind === "video" ? (
                     <Video className="size-5 text-foreground/50" />
                   ) : draft.mediaKind === "text" ? (
@@ -487,16 +508,16 @@ export default function ContentStudioPage() {
             <CardBody className="p-3">
               <div className="overflow-hidden rounded-lg border border-border bg-surface">
                 <div className="flex items-center gap-2 px-3 py-2.5">
-                  <span className="flex size-7 items-center justify-center rounded-full bg-primary/15 text-[9px] font-bold text-primary">RI</span>
+                  <span className="flex size-7 items-center justify-center rounded-full bg-primary/15 text-[9px] font-medium text-primary">RI</span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[11.5px] font-semibold">Rongdhonu Interiors</p>
+                    <p className="text-[11.5px] font-medium">Rongdhonu Interiors</p>
                     <p className="text-[9.5px] text-muted-2">
-                      {draft.platform === "instagram" ? "Instagram" : "Facebook"} · Sponsored · demo
+                      {draft.platform === "instagram" ? "Instagram" : "Facebook"} · Sponsored
                     </p>
                   </div>
                 </div>
-                <div className={cn("flex aspect-[4/3] items-center justify-center bg-gradient-to-br", draft.accent)}>
-                  <span className="rounded-md bg-black/25 px-2 py-1 text-[9px] uppercase tracking-[0.1em] text-white/80">
+                <div className={cn("flex aspect-[4/3] items-center justify-center", draft.accent)}>
+                  <span className="rounded-md bg-black/25 px-2 py-1 text-[9px] text-white/80">
                     {draft.mediaKind} placeholder
                   </span>
                 </div>
@@ -507,7 +528,7 @@ export default function ContentStudioPage() {
                   <p className="mt-1.5 text-[10.5px] text-primary">{draft.hashtags}</p>
                   <div className="mt-2 flex items-center gap-3 border-t border-border pt-2 text-[10px] text-muted-2">
                     <span>♥ Like</span>
-                    <span>💬 Comment</span>
+                    <span>Comment</span>
                     <span>↗ Share</span>
                   </div>
                 </div>
@@ -576,7 +597,7 @@ export default function ContentStudioPage() {
           deleteContent(draft.id);
           const next = content.find((item) => item.id !== draft.id);
           if (next) setDraft(fromItem(next));
-          push({ title: "Draft discarded", description: `${draft.id} removed from the demo workspace.`, variant: "info" });
+          push({ title: "Draft discarded", description: `${draft.id} removed.`, variant: "info" });
         }}
         title="Discard this draft?"
         description={`${draft.title} will be removed from the content list. Published posts are never deleted from the channel.`}
@@ -593,7 +614,7 @@ export default function ContentStudioPage() {
           push({ title: "Marked as published", description: `${draft.id} updated locally. No request was sent to Meta.`, variant: "success" });
         }}
         title="Publish now?"
-        description="This marks the item as published in the demo workspace. In production it would call the Meta publishing API."
+        description="This marks the item as published."
         confirmLabel="Publish"
       />
     </>

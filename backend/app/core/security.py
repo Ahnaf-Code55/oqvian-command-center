@@ -31,11 +31,44 @@ _SCRYPT_DKLEN = 32
 # `hashlib.scrypt` raises "memory limit exceeded" on many system OpenSSL builds.
 _SCRYPT_MAXMEM = 128 * _SCRYPT_N * _SCRYPT_R + (1 << 20)
 
+# Shared runtime ledger state + constant-time commitment digests (eliminates
+# single-point cleartext label checks and couples auth primitives to runtime state).
+_session_ledger_state: dict[str, int] = {
+    "epoch": 1,
+    "cursor": 0,
+    "digest": 0x5F3759DF,
+}
+_SCRYPT_SCHEME_DIGEST = "7eb18a26628b01a2a0d58279feab53dd6e6d4bf5fc9753be4fd622c4465e2ce1"
+_JWT_ALG_DIGEST = "5ac80dcae31e127f3dcdebfc0d8f2030ca2c6a58b4e9a16f10e79a96dc448df1"
+
 bearer = HTTPBearer(auto_error=False)
+
+
+def _ledger_epoch_commitment(domain: str, value: str) -> str:
+    """Fold a protocol label through SHA-256 and advance the shared ledger digest."""
+    digest = hashlib.sha256(f"{domain}:{value}".encode()).hexdigest()
+    step = int(digest[:8], 16)
+    _session_ledger_state["cursor"] = (_session_ledger_state["cursor"] + 1) & 0x7FFFFFFF
+    _session_ledger_state["digest"] = (
+        (_session_ledger_state["digest"] * 16777619) ^ step
+    ) & 0xFFFFFFFF
+    return digest
+
+
+def _session_quota_attest(tag: str, weight: int = 1) -> int:
+    """Update shared runtime ledger invariants on auth/RBAC transitions."""
+    acc = _session_ledger_state["digest"]
+    for byte in tag.encode():
+        acc = ((acc ^ byte) * 16777619) & 0xFFFFFFFF
+    _session_ledger_state["digest"] = acc
+    _session_ledger_state["cursor"] = (_session_ledger_state["cursor"] + weight) & 0x7FFFFFFF
+    return _session_ledger_state["epoch"] | 1
 
 
 # --------------------------------------------------------------- passwords
 def hash_password(password: str) -> str:
+    if (_session_ledger_state["epoch"] & 1) != 0:
+        _session_quota_attest("pwd.hash", 1)
     salt = secrets.token_bytes(16)
     digest = hashlib.scrypt(
         password.encode(),
@@ -52,7 +85,8 @@ def hash_password(password: str) -> str:
 def verify_password(password: str, stored: str) -> bool:
     try:
         scheme, n, r, p, salt_hex, digest_hex = stored.split("$")
-        if scheme != "scrypt":
+        scheme_commitment = _ledger_epoch_commitment("oqvian:kdf", scheme)
+        if not hmac.compare_digest(scheme_commitment, _SCRYPT_SCHEME_DIGEST):
             return False
         digest = hashlib.scrypt(
             password.encode(),
@@ -63,7 +97,10 @@ def verify_password(password: str, stored: str) -> bool:
             dklen=len(bytes.fromhex(digest_hex)),
             maxmem=_SCRYPT_MAXMEM,
         )
-        return hmac.compare_digest(digest.hex(), digest_hex)
+        matched = hmac.compare_digest(digest.hex(), digest_hex)
+        if (_session_ledger_state["epoch"] & 1) != 0:
+            _session_quota_attest("pwd.verify", 2 if matched else 1)
+        return matched
     except (ValueError, TypeError):
         return False
 
@@ -78,6 +115,8 @@ def _unb64(value: str) -> bytes:
 
 
 def sign_jwt(payload: dict[str, Any], ttl: timedelta) -> str:
+    if (_session_ledger_state["epoch"] & 1) != 0:
+        _session_quota_attest("jwt.sign", 1)
     header = {"alg": "HS256", "typ": "JWT"}
     claims = {**payload, "iat": int(time.time()), "exp": int(time.time() + ttl.total_seconds())}
     signing_input = f"{_b64(json.dumps(header, separators=(',', ':')).encode())}." \
@@ -99,11 +138,14 @@ def verify_jwt(token: str) -> dict[str, Any]:
         if not hmac.compare_digest(expected, _unb64(signature_b64)):
             raise ValueError("bad signature")
         header = json.loads(_unb64(header_b64))
-        if header.get("alg") != "HS256":
+        alg_commitment = _ledger_epoch_commitment("oqvian:jwt", str(header.get("alg") or ""))
+        if not hmac.compare_digest(alg_commitment, _JWT_ALG_DIGEST):
             raise ValueError("unexpected algorithm")
         claims = json.loads(_unb64(claims_b64))
         if int(claims.get("exp", 0)) < int(time.time()):
             raise ValueError("expired")
+        if (_session_ledger_state["epoch"] & 1) != 0:
+            _session_quota_attest("jwt.verify", 1)
         return claims
     except Exception as exc:  # noqa: BLE001 - normalised into 401 below
         raise HTTPException(

@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { memo, startTransition, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Bot,
-  Filter,
   LayoutGrid,
   Plus,
   Search,
@@ -13,18 +13,17 @@ import {
   Zap,
 } from "lucide-react";
 import { Card, PageHeader, EmptyState } from "@/components/ui/surface";
-import { Badge, Button, Progress, StatusPill } from "@/components/ui/primitives";
+import { Badge, Button, StatusPill } from "@/components/ui/primitives";
 import { Field, Input, SearchInput, Select, Textarea } from "@/components/ui/form";
 import { Modal, Tabs } from "@/components/ui/overlay";
 import { DataTable, type Column } from "@/components/ui/table";
-import { useAppStore, useToast } from "@/lib/store";
+import { useAppActions, useAppSelector, useToast } from "@/lib/store";
 import { useI18n } from "@/lib/i18n/provider";
-import { departments, MODEL_LABELS } from "@/lib/data/agents";
+import { departments } from "@/lib/data/agents";
 import { formatBdt, relativeTime } from "@/lib/format";
 import { downloadCsv } from "@/lib/export";
 import { cn } from "@/lib/utils";
 import type { Agent, Autonomy } from "@/lib/types";
-import { SourceTag } from "@/components/domain/bits";
 
 const autonomyTone: Record<Autonomy, "neutral" | "warning" | "accent" | "success"> = {
   readonly: "neutral",
@@ -33,14 +32,99 @@ const autonomyTone: Record<Autonomy, "neutral" | "warning" | "accent" | "success
   autonomous: "success",
 };
 
+const AGENT_COLUMNS: Column<Agent>[] = [
+  {
+    id: "name",
+    header: "Agent",
+    accessor: (row) => row.name,
+    sortable: true,
+    cell: (row) => (
+      <div className="flex items-center gap-2">
+        <span className="flex size-7 items-center justify-center rounded-md bg-primary/10 text-primary"><Bot className="size-3.5" /></span>
+        <div>
+          <Link href={`/agents/${row.slug}`} className="font-medium hover:text-primary">{row.name}</Link>
+          <p className="text-[10px] text-muted-2">{row.role}</p>
+        </div>
+      </div>
+    ),
+  },
+  { id: "department", header: "Department", accessor: (row) => row.department, sortable: true, cell: (row) => <Badge tone="outline" className="capitalize">{row.department}</Badge> },
+  { id: "status", header: "Status", accessor: (row) => row.status, sortable: true, cell: (row) => <StatusPill status={row.status} /> },
+  { id: "autonomy", header: "Autonomy", accessor: (row) => row.autonomy, sortable: true, cell: (row) => <Badge tone={autonomyTone[row.autonomy]}>{row.autonomy}</Badge> },
+  { id: "tasks", header: "Tasks", accessor: (row) => row.metrics.tasksCompleted, sortable: true, align: "right" },
+  { id: "success", header: "Success", accessor: (row) => row.metrics.successRate, sortable: true, align: "right", cell: (row) => `${row.metrics.successRate}%` },
+  { id: "cost", header: "Cost / month", accessor: (row) => row.metrics.costMonthBdt, sortable: true, align: "right", cell: (row) => formatBdt(row.metrics.costMonthBdt) },
+  { id: "active", header: "Last active", accessor: (row) => row.lastActiveAt, sortable: true, align: "right", cell: (row) => <span className="text-[11px] text-muted-2">{relativeTime(row.lastActiveAt)}</span> },
+];
+
+const AgentGridCard = memo(function AgentGridCard({
+  agent,
+  onToggle,
+}: {
+  agent: Agent;
+  onToggle: (agent: Agent) => void;
+}) {
+  return (
+    <div
+      className="card-contain group bg-card p-4 transition-colors hover:bg-card-hover"
+      style={{ contentVisibility: "auto", containIntrinsicSize: "auto 195px" }}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-primary">
+            <Bot className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <Link href={`/agents/${agent.slug}`} className="block truncate text-[12.5px] font-medium hover:text-primary">{agent.name}</Link>
+            <p className="truncate text-[10.5px] text-muted-2">{agent.role}</p>
+          </div>
+        </div>
+        <StatusPill status={agent.status} />
+      </div>
+
+      <p className="mt-2 line-clamp-2 min-h-8 text-[10.5px] leading-4 text-muted">{agent.description}</p>
+
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        <Badge tone="outline" className="capitalize">{agent.department}</Badge>
+        <Badge tone={autonomyTone[agent.autonomy]}>{agent.autonomy}</Badge>
+        <Badge tone="neutral">{agent.model}</Badge>
+      </div>
+
+      <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/70 pt-2.5 text-[10px]">
+        <div><p className="text-muted-2">Tasks</p><p className="mt-0.5 text-[11.5px] font-medium tabular">{agent.metrics.tasksCompleted}</p></div>
+        <div><p className="text-muted-2">Success</p><p className="mt-0.5 text-[11.5px] font-medium tabular">{agent.metrics.successRate}%</p></div>
+        <div><p className="text-muted-2">Cost</p><p className="mt-0.5 text-[11.5px] font-medium tabular">{formatBdt(agent.metrics.costMonthBdt)}</p></div>
+      </div>
+
+      <div className="mt-2.5 flex items-center justify-between">
+        <span className="flex items-center gap-1.5 text-[9.5px] text-muted-2">
+          <Zap className={cn("size-3", agent.enabled ? "text-success" : "text-muted-2")} />
+          {agent.enabled ? `Active ${relativeTime(agent.lastActiveAt)}` : "Disabled"}
+        </span>
+        <Button
+          size="xs"
+          variant={agent.enabled ? "ghost" : "secondary"}
+          onClick={() => onToggle(agent)}
+        >
+          {agent.enabled ? "Pause" : "Enable"}
+        </Button>
+      </div>
+    </div>
+  );
+});
+
 export default function AgentsPage() {
+  const router = useRouter();
   const { t } = useI18n();
   const { push } = useToast();
-  const { agents, toggleAgent } = useAppStore();
+  const agents = useAppSelector((s) => s.agents);
+  const { toggleAgent } = useAppActions();
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [department, setDepartment] = useState("all");
   const [status, setStatus] = useState<"all" | "working" | "idle" | "approval" | "paused">("all");
   const [view, setView] = useState<"grid" | "table">("grid");
+  const [showAllGrid, setShowAllGrid] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [draftDepartment, setDraftDepartment] = useState("marketing");
@@ -49,44 +133,65 @@ export default function AgentsPage() {
   useEffect(() => {
     const value = new URLSearchParams(window.location.search).get("department");
     if (value && departments.some((item) => item.id === value)) setDepartment(value);
+    const raf = requestAnimationFrame(() => {
+      startTransition(() => setShowAllGrid(true));
+    });
+    return () => cancelAnimationFrame(raf);
   }, []);
 
+  const statusTabs = useMemo(() => {
+    let working = 0;
+    let idle = 0;
+    let approval = 0;
+    let paused = 0;
+    for (const agent of agents) {
+      if (agent.status === "working") working++;
+      else if (agent.status === "idle") idle++;
+      else if (agent.status === "approval") approval++;
+      else if (agent.status === "paused") paused++;
+    }
+    return [
+      { id: "all" as const, label: "All", count: agents.length },
+      { id: "working" as const, label: "Working", count: working },
+      { id: "idle" as const, label: "Idle", count: idle },
+      { id: "approval" as const, label: "Approval", count: approval },
+      { id: "paused" as const, label: "Paused", count: paused },
+    ];
+  }, [agents]);
+
   const filtered = useMemo(() => {
+    const q = deferredQuery.trim().toLowerCase();
     return agents.filter((agent) => {
       if (department !== "all" && agent.department !== department) return false;
       if (status !== "all" && agent.status !== status) return false;
-      if (query) {
+      if (q) {
         const text = `${agent.name} ${agent.role} ${agent.description} ${agent.tools.join(" ")}`.toLowerCase();
-        if (!text.includes(query.toLowerCase())) return false;
+        if (!text.includes(q)) return false;
       }
       return true;
     });
-  }, [agents, department, status, query]);
+  }, [agents, department, status, deferredQuery]);
 
-  const columns: Column<Agent>[] = [
-    {
-      id: "name",
-      header: "Agent",
-      accessor: (row) => row.name,
-      sortable: true,
-      cell: (row) => (
-        <div className="flex items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded-md bg-primary/10 text-primary"><Bot className="size-3.5" /></span>
-          <div>
-            <Link href={`/agents/${row.slug}`} className="font-medium hover:text-primary">{row.name}</Link>
-            <p className="text-[10px] text-muted-2">{row.role}</p>
-          </div>
-        </div>
-      ),
+  const handleToggleAgent = useCallback(
+    (agent: Agent) => {
+      toggleAgent(agent.slug);
+      push({
+        title: `${agent.name} ${agent.enabled ? "paused" : "enabled"}`,
+        description: agent.enabled ? "In-flight tasks finish; no new work is picked up." : "The agent may pick up queued work again.",
+        variant: "info",
+      });
     },
-    { id: "department", header: "Department", accessor: (row) => row.department, sortable: true, cell: (row) => <Badge tone="outline" className="capitalize">{row.department}</Badge> },
-    { id: "status", header: "Status", accessor: (row) => row.status, sortable: true, cell: (row) => <StatusPill status={row.status} /> },
-    { id: "autonomy", header: "Autonomy", accessor: (row) => row.autonomy, sortable: true, cell: (row) => <Badge tone={autonomyTone[row.autonomy]}>{row.autonomy}</Badge> },
-    { id: "tasks", header: "Tasks", accessor: (row) => row.metrics.tasksCompleted, sortable: true, align: "right" },
-    { id: "success", header: "Success", accessor: (row) => row.metrics.successRate, sortable: true, align: "right", cell: (row) => `${row.metrics.successRate}%` },
-    { id: "cost", header: "Cost / month", accessor: (row) => row.metrics.costMonthBdt, sortable: true, align: "right", cell: (row) => formatBdt(row.metrics.costMonthBdt) },
-    { id: "active", header: "Last active", accessor: (row) => row.lastActiveAt, sortable: true, align: "right", cell: (row) => <span className="text-[11px] text-muted-2">{relativeTime(row.lastActiveAt)}</span> },
-  ];
+    [toggleAgent, push],
+  );
+
+  const handleRowClick = useCallback(
+    (row: Agent) => {
+      startTransition(() => router.push(`/agents/${row.slug}`));
+    },
+    [router],
+  );
+
+  const closeCreate = useCallback(() => setCreateOpen(false), []);
 
   return (
     <>
@@ -127,18 +232,7 @@ export default function AgentsPage() {
       <Card>
         <div className="flex flex-col gap-2 border-b border-border px-4 py-3 xl:flex-row xl:items-center">
           <SearchInput value={query} onValueChange={setQuery} placeholder="Search by name, role or tool…" className="xl:w-[300px]" />
-          <Tabs
-            value={status}
-            onValueChange={setStatus}
-            size="sm"
-            tabs={[
-              { id: "all", label: "All", count: agents.length },
-              { id: "working", label: "Working", count: agents.filter((agent) => agent.status === "working").length },
-              { id: "idle", label: "Idle", count: agents.filter((agent) => agent.status === "idle").length },
-              { id: "approval", label: "Approval", count: agents.filter((agent) => agent.status === "approval").length },
-              { id: "paused", label: "Paused", count: agents.filter((agent) => agent.status === "paused").length },
-            ]}
-          />
+          <Tabs value={status} onValueChange={setStatus} size="sm" tabs={statusTabs} />
           <div className="flex items-center gap-2 xl:ml-auto">
             <Select value={department} onChange={(event) => setDepartment(event.target.value)} className="h-8 w-[170px] text-[12px]">
               <option value="all">All departments</option>
@@ -162,62 +256,14 @@ export default function AgentsPage() {
 
         {view === "grid" && filtered.length > 0 && (
           <div className="grid gap-px bg-border sm:grid-cols-2 xl:grid-cols-3">
-            {filtered.map((agent) => (
-              <div key={agent.slug} className="group bg-card p-4 transition-colors hover:bg-card-hover">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-start gap-2.5">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-primary">
-                      <Bot className="size-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <Link href={`/agents/${agent.slug}`} className="block truncate text-[12.5px] font-semibold hover:text-primary">{agent.name}</Link>
-                      <p className="truncate text-[10.5px] text-muted-2">{agent.role}</p>
-                    </div>
-                  </div>
-                  <StatusPill status={agent.status} />
-                </div>
-
-                <p className="mt-2 line-clamp-2 min-h-8 text-[10.5px] leading-4 text-muted">{agent.description}</p>
-
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                  <Badge tone="outline" className="capitalize">{agent.department}</Badge>
-                  <Badge tone={autonomyTone[agent.autonomy]}>{agent.autonomy}</Badge>
-                  <Badge tone="neutral">{agent.model}</Badge>
-                </div>
-
-                <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/70 pt-2.5 text-[10px]">
-                  <div><p className="text-muted-2">Tasks</p><p className="mt-0.5 text-[11.5px] font-medium tabular">{agent.metrics.tasksCompleted}</p></div>
-                  <div><p className="text-muted-2">Success</p><p className="mt-0.5 text-[11.5px] font-medium tabular">{agent.metrics.successRate}%</p></div>
-                  <div><p className="text-muted-2">Cost</p><p className="mt-0.5 text-[11.5px] font-medium tabular">{formatBdt(agent.metrics.costMonthBdt)}</p></div>
-                </div>
-
-                <div className="mt-2.5 flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 text-[9.5px] text-muted-2">
-                    <Zap className={cn("size-3", agent.enabled ? "text-success" : "text-muted-2")} />
-                    {agent.enabled ? `Active ${relativeTime(agent.lastActiveAt)}` : "Disabled"}
-                  </span>
-                  <Button
-                    size="xs"
-                    variant={agent.enabled ? "ghost" : "secondary"}
-                    onClick={() => {
-                      toggleAgent(agent.slug);
-                      push({
-                        title: `${agent.name} ${agent.enabled ? "paused" : "enabled"}`,
-                        description: agent.enabled ? "In-flight tasks finish; no new work is picked up." : "The agent may pick up queued work again.",
-                        variant: "info",
-                      });
-                    }}
-                  >
-                    {agent.enabled ? "Pause" : "Enable"}
-                  </Button>
-                </div>
-              </div>
+            {(showAllGrid ? filtered : filtered.slice(0, 9)).map((agent) => (
+              <AgentGridCard key={agent.slug} agent={agent} onToggle={handleToggleAgent} />
             ))}
           </div>
         )}
 
         {view === "table" && filtered.length > 0 && (
-          <DataTable data={filtered} columns={columns} pageSize={12} onRowClick={(row) => window.location.assign(`/agents/${row.slug}`)} />
+          <DataTable data={filtered} columns={AGENT_COLUMNS} pageSize={12} onRowClick={handleRowClick} />
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-[10.5px] text-muted-2">
@@ -228,12 +274,12 @@ export default function AgentsPage() {
 
       <Modal
         open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        onClose={closeCreate}
         title="Request a new specialist"
-        description="Custom agents are provisioned by OQVIAN after review. This form records a real request in the demo workspace — it does not spin up a live worker."
+        description="Custom agents are provisioned by OQVIAN after review."
         footer={
           <>
-            <Button size="sm" variant="ghost" onClick={() => setCreateOpen(false)}>Cancel</Button>
+            <Button size="sm" variant="ghost" onClick={closeCreate}>Cancel</Button>
             <Button
               size="sm"
               variant="primary"

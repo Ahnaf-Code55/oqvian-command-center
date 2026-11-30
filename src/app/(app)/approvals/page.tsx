@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import {
   CalendarClock,
   Check,
@@ -20,7 +20,7 @@ import { Card, CardBody, CardFooter, CardHeader, PageHeader } from "@/components
 import { Badge, Button, Separator } from "@/components/ui/primitives";
 import { Field, Textarea, SearchInput, Select } from "@/components/ui/form";
 import { ConfirmDialog, Modal, Tabs } from "@/components/ui/overlay";
-import { useAppStore, useToast } from "@/lib/store";
+import { useAppActions, useAppSelector, useToast } from "@/lib/store";
 import { formatBdt, relativeTime } from "@/lib/format";
 import { downloadCsv } from "@/lib/export";
 import { ProvenanceNote, RiskTag, SourceTag } from "@/components/domain/bits";
@@ -47,22 +47,40 @@ const kindFilters: { id: Approval["kind"] | "all"; label: string }[] = [
 ];
 
 export default function ApprovalsPage() {
-  const { approvals, decideApproval } = useAppStore();
+  const approvals = useAppSelector((s) => s.approvals);
+  const { decideApproval } = useAppActions();
   const { push } = useToast();
   const [tab, setTab] = useState<"pending" | "decided" | "all">("pending");
   const [kind, setKind] = useState<(typeof kindFilters)[number]["id"]>("all");
   const [query, setQuery] = useState("");
-  const [activeId, setActiveId] = useState<string | null>(approvals.find((item) => item.status === "pending")?.id ?? null);
+  const deferredQuery = useDeferredValue(query);
+  const [activeId, setActiveId] = useState<string | null>(() => approvals.find((item) => item.status === "pending")?.id ?? null);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectNote, setRejectNote] = useState("");
   const [bulkOpen, setBulkOpen] = useState(false);
   const [action, setAction] = useState<"rejected" | "revision">("rejected");
 
-  const pending = approvals.filter((item) => item.status === "pending");
-  const decided = approvals.filter((item) => item.status !== "pending");
+  const { pending, decided, totalValue, highRisk, lowRisk } = useMemo(() => {
+    const pend: Approval[] = [];
+    const dec: Approval[] = [];
+    const low: Approval[] = [];
+    let val = 0;
+    let high = 0;
+    for (const item of approvals) {
+      if (item.status === "pending") {
+        pend.push(item);
+        val += item.amountBdt ?? 0;
+        if (item.risk === "high") high++;
+        else if (item.risk === "low") low.push(item);
+      } else {
+        dec.push(item);
+      }
+    }
+    return { pending: pend, decided: dec, totalValue: val, highRisk: high, lowRisk: low };
+  }, [approvals]);
 
   const list = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     return approvals
       .filter((item) => {
         if (tab === "pending" && item.status !== "pending") return false;
@@ -77,13 +95,9 @@ export default function ApprovalsPage() {
         );
       })
       .sort((a, b) => (a.status === "pending" ? -1 : 1) - (b.status === "pending" ? -1 : 1));
-  }, [approvals, tab, kind, query]);
+  }, [approvals, tab, kind, deferredQuery]);
 
-  const active = approvals.find((item) => item.id === activeId) ?? list[0] ?? null;
-
-  const totalValue = pending.reduce((sum, item) => sum + (item.amountBdt ?? 0), 0);
-  const highRisk = pending.filter((item) => item.risk === "high").length;
-  const lowRisk = pending.filter((item) => item.risk === "low");
+  const active = useMemo(() => approvals.find((item) => item.id === activeId) ?? list[0] ?? null, [approvals, activeId, list]);
 
   const decide = (item: Approval, decision: "approved" | "rejected" | "revision", note?: string) => {
     decideApproval(item.id, decision, note);
@@ -162,22 +176,22 @@ export default function ApprovalsPage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="p-4">
           <p className="text-[11px] font-medium text-muted">Awaiting you</p>
-          <p className="mt-1.5 text-[22px] font-semibold tabular">{pending.length}</p>
+          <p className="mt-1.5 text-[22px] font-medium tabular">{pending.length}</p>
           <p className="mt-1 text-[10.5px] text-muted-2">Oldest request is {relativeTime(pending[pending.length - 1]?.createdAt ?? new Date().toISOString())}</p>
         </Card>
         <Card className="p-4">
           <p className="text-[11px] font-medium text-muted">Money movement requested</p>
-          <p className="mt-1.5 text-[22px] font-semibold tabular">{formatBdt(totalValue)}</p>
+          <p className="mt-1.5 text-[22px] font-medium tabular">{formatBdt(totalValue)}</p>
           <p className="mt-1 text-[10.5px] text-muted-2">Refund + budget increase · nothing released yet</p>
         </Card>
         <Card className="p-4">
           <p className="text-[11px] font-medium text-muted">High-risk requests</p>
-          <p className={cn("mt-1.5 text-[22px] font-semibold tabular", highRisk ? "text-danger" : "")}>{highRisk}</p>
+          <p className={cn("mt-1.5 text-[22px] font-medium tabular", highRisk ? "text-danger" : "")}>{highRisk}</p>
           <p className="mt-1 text-[10.5px] text-muted-2">Require a second factor in production</p>
         </Card>
         <Card className="p-4">
           <p className="text-[11px] font-medium text-muted">Decided this month</p>
-          <p className="mt-1.5 text-[22px] font-semibold tabular">64</p>
+          <p className="mt-1.5 text-[22px] font-medium tabular">64</p>
           <p className="mt-1 text-[10.5px] text-muted-2">57 approved · 4 rejected · 3 revisions</p>
         </Card>
       </div>
@@ -285,15 +299,15 @@ export default function ApprovalsPage() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-lg border border-border bg-surface p-3">
-                  <p className="text-[10.5px] uppercase tracking-[0.07em] text-muted-2">Request reference</p>
+                  <p className="text-[10.5px] text-muted-2">Request reference</p>
                   <p className="mt-1 font-mono text-[11.5px]">{active.id}</p>
                   <p className="mt-0.5 text-[10.5px] text-muted-2">Agent slug: {active.agentSlug}</p>
                 </div>
                 <div className="rounded-lg border border-border bg-surface p-3">
-                  <p className="text-[10.5px] uppercase tracking-[0.07em] text-muted-2">
+                  <p className="text-[10.5px] text-muted-2">
                     {active.amountBdt ? "Amount requested" : "Decision type"}
                   </p>
-                  <p className="mt-1 text-[13px] font-semibold tabular">
+                  <p className="mt-1 text-[13px] font-medium tabular">
                     {active.amountBdt ? formatBdt(active.amountBdt) : kindMeta[active.kind].label}
                   </p>
                   <p className="mt-0.5 text-[10.5px] text-muted-2">
@@ -436,7 +450,7 @@ export default function ApprovalsPage() {
                   <p className="text-[11.5px] font-medium">{row.label}</p>
                   <p className="mt-0.5 text-[10.5px] text-muted-2">{row.note}</p>
                 </div>
-                <span className="shrink-0 text-[13px] font-semibold tabular">{row.value}</span>
+                <span className="shrink-0 text-[13px] font-medium tabular">{row.value}</span>
               </div>
             ))}
           </CardBody>

@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -24,7 +25,7 @@ export function kpiDisplayValue(item: Kpi, locale: "bn" | "en") {
   }
 }
 
-export function KpiCard({
+export const KpiCard = memo(function KpiCard({
   item,
   icon,
   spark,
@@ -32,6 +33,8 @@ export function KpiCard({
   href,
   className,
   compact,
+  featured,
+  facts,
 }: {
   item: Kpi;
   icon?: ReactNode;
@@ -40,6 +43,8 @@ export function KpiCard({
   href?: string;
   className?: string;
   compact?: boolean;
+  featured?: boolean;
+  facts?: { label: string; value: string }[];
 }) {
   const { locale, t } = useI18n();
   const label = t(`kpi.${item.key}`, locale === "bn" ? item.labelBn : item.label);
@@ -61,30 +66,40 @@ export function KpiCard({
         ) : null}
       </div>
 
-      <div className="mt-2.5 flex items-end justify-between gap-2">
-        <span className={cn("font-semibold tabular tracking-[-0.02em] text-foreground", compact ? "text-[19px]" : "text-[23px]")}>
+      <div className={cn("flex items-end justify-between gap-2", featured ? "mt-6" : "mt-2.5")}>
+        <span className={cn("font-medium tabular tracking-[-0.02em] text-foreground", featured ? "text-[52px] leading-none" : compact ? "text-[19px]" : "text-[23px]")}>
           {kpiDisplayValue(item, locale)}
         </span>
         <Delta value={item.delta} invert={invert} className="mb-1" />
       </div>
 
+      {facts && facts.length > 0 && (
+        <dl
+          className={cn("grid gap-x-3 gap-y-2 border-t border-border/60", featured ? "mt-5 grid-cols-2 pt-4 sm:grid-cols-4" : "mt-2.5 grid-cols-2 pt-2.5")}
+        >
+          {facts.map((fact) => (
+            <div key={fact.label} className="min-w-0">
+              <dt className="truncate text-[10.5px] text-muted-2">{fact.label}</dt>
+              <dd className={cn("tabular font-medium text-foreground", featured ? "mt-0.5 text-[15px]" : "text-[12.5px]")}>{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
       {spark && spark.length > 1 && (
-        <div className="-mx-1 mt-1.5">
-          <Sparkline data={spark} color={sparkColor ?? "var(--chart-1)"} height={30} />
+        <div className={cn("-mx-1 mt-1.5", featured && "mt-auto pt-6")}>
+          <Sparkline data={spark} color={sparkColor ?? "var(--chart-1)"} height={featured ? 150 : 30} />
         </div>
       )}
 
-      <div className="mt-1.5 flex items-center justify-between gap-2">
-        <p className="truncate text-[10px] text-muted-2" title={item.hint}>
-          {item.hint}
-        </p>
+      <div className={cn("mt-1.5 flex items-center justify-end gap-2", featured && "mt-3")}>
         <SourceTag source={item.source} />
       </div>
     </>
   );
 
   const classes = cn(
-    "group relative block rounded-xl border border-border bg-card p-3.5 shadow-[var(--shadow-card)] transition-colors hover:border-border-strong hover:bg-card-hover",
+    "card-contain group relative flex flex-col rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:border-border-strong hover:bg-card-hover",
     className,
   );
 
@@ -96,4 +111,4 @@ export function KpiCard({
     );
   }
   return <div className={classes}>{body}</div>;
-}
+});

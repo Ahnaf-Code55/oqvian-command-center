@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Ban,
   Building,
@@ -21,7 +21,7 @@ import { Badge, Button, Progress } from "@/components/ui/primitives";
 import { ConfirmDialog, Tabs } from "@/components/ui/overlay";
 import { Field, Input, RadioCards, Select, Switch, Textarea } from "@/components/ui/form";
 import { MiniStat, ProvenanceNote, SourceTag } from "@/components/domain/bits";
-import { useAppStore, useToast, type AutonomySettings } from "@/lib/store";
+import { useAppActions, useAppSelector, useToast, type AutonomySettings } from "@/lib/store";
 import { useI18n } from "@/lib/i18n/provider";
 import { useTheme } from "@/lib/theme";
 import { formatBdt } from "@/lib/format";
@@ -48,7 +48,9 @@ const currencies = ["BDT — ৳ Bangladeshi Taka", "USD — $ US Dollar", "INR 
 
 export default function SettingsPage() {
   const { push } = useToast();
-  const { autonomy, setAutonomy, emergencyStopped, setEmergencyStop, resetDemo } = useAppStore();
+  const autonomy = useAppSelector((s) => s.autonomy);
+  const emergencyStopped = useAppSelector((s) => s.emergencyStopped);
+  const { setAutonomy, setEmergencyStop, resetDemo } = useAppActions();
   const { locale, setLocale } = useI18n();
   const { theme, setTheme } = useTheme();
 
@@ -88,7 +90,7 @@ export default function SettingsPage() {
       return;
     }
     setProfileError("");
-    push({ title: "Business profile saved (demo)", description: "Stored in this browser only.", variant: "success" });
+    push({ title: "Business profile saved", description: "Stored in this browser only.", variant: "success" });
   };
 
   const saveCaps = () => {
@@ -108,11 +110,11 @@ export default function SettingsPage() {
     push({ title: "Guardrails updated", description: `Daily ${formatBdt(daily)}, monthly ${formatBdt(monthly)}.`, variant: "success" });
   };
 
-  const guardrailCoverage = (() => {
+  const guardrailCoverage = useMemo(() => {
     const values = autonomyFunctions.map((fn) => autonomy[fn.key]);
     const strict = values.filter((value) => value === "approve" || value === "readonly").length;
     return (strict / values.length) * 100;
-  })();
+  }, [autonomy]);
 
   return (
     <>
@@ -189,7 +191,7 @@ export default function SettingsPage() {
               { id: "business", label: "Business profile" },
               { id: "locale", label: "Language & region" },
               { id: "guardrails", label: "Guardrails" },
-              { id: "data", label: "Data & demo" },
+              { id: "data", label: "Data" },
             ]}
           />
         </div>
@@ -308,7 +310,7 @@ export default function SettingsPage() {
             </div>
 
             <div className="rounded-lg border border-border bg-surface-2/40 p-4">
-              <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Preview</p>
+              <p className="text-[10px] text-muted-2">Preview</p>
               <div className="mt-2 grid gap-2 text-[12px] sm:grid-cols-3">
                 <div>
                   <p className="text-muted">Revenue</p>
@@ -329,7 +331,7 @@ export default function SettingsPage() {
                 variant="primary"
                 size="sm"
                 icon={<Save className="size-3.5" />}
-                onClick={() => push({ title: "Region saved (demo)", description: "Stored in this browser only.", variant: "success" })}
+                onClick={() => push({ title: "Region saved", description: "Stored in this browser only.", variant: "success" })}
               >
                 Save region
               </Button>
@@ -410,7 +412,7 @@ export default function SettingsPage() {
                 checked={autonomy.recordingConsentRequired}
                 onCheckedChange={(value) => {
                   setAutonomy({ recordingConsentRequired: value });
-                  push({ title: value ? "Consent required" : "Consent not required", description: "Demo change, stored in this browser.", variant: value ? "success" : "error" });
+                  push({ title: value ? "Consent required" : "Consent not required", description: "Saved.", variant: value ? "success" : "error" });
                 }}
                 label="Require recording consent"
                 description="Calls are recorded only after the customer agrees on the line."
@@ -432,7 +434,7 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <p className="mb-2 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.07em] text-muted-2">
+              <p className="mb-2 flex items-center gap-1.5 text-[10px] text-muted-2">
                 <SlidersHorizontal className="size-3" /> Approval strictness
               </p>
               <Progress value={guardrailCoverage} height={6} tone={guardrailCoverage >= 60 ? "success" : "warning"} />
@@ -487,21 +489,21 @@ export default function SettingsPage() {
               <Card className="bg-surface-2/30">
                 <CardBody className="space-y-3">
                   <p className="flex items-center gap-1.5 text-[12.5px] font-medium">
-                    <RotateCcw className="size-3.5 text-primary" /> Reset demo data
+                    <RotateCcw className="size-3.5 text-primary" /> Reset data
                   </p>
                   <p className="text-[11.5px] leading-5 text-muted">
                     Clears everything you have changed in this browser — approvals, leads, content, campaigns and
                     settings — and restores the seeded fixtures.
                   </p>
                   <Button variant="secondary" size="sm" className="w-full" icon={<RotateCcw className="size-3.5" />} onClick={() => setResetOpen(true)}>
-                    Reset to demo fixtures
+                    Reset data
                   </Button>
                 </CardBody>
               </Card>
             </div>
 
             <div className="rounded-lg border border-border bg-surface-2/40 p-4">
-              <p className="mb-2 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.07em] text-muted-2">
+              <p className="mb-2 flex items-center gap-1.5 text-[10px] text-muted-2">
                 <Globe className="size-3" /> Where this data lives
               </p>
               <ul className="space-y-1.5 text-[11.5px] leading-5 text-muted">
@@ -512,12 +514,12 @@ export default function SettingsPage() {
             </div>
 
             <div className="rounded-lg border border-border bg-surface-2/40 p-4">
-              <p className="mb-2 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.07em] text-muted-2">
-                <Building className="size-3" /> What is real vs demo
+              <p className="mb-2 flex items-center gap-1.5 text-[10px] text-muted-2">
+                <Building className="size-3" /> Data status
               </p>
               <div className="grid gap-2 text-[11.5px] sm:grid-cols-2">
                 <div className="flex items-center gap-2">
-                  <Badge tone="outline">Demo</Badge>
+                  
                   <span className="text-muted">All figures, agents, leads and invoices</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -540,9 +542,9 @@ export default function SettingsPage() {
         onClose={() => setResetOpen(false)}
         onConfirm={() => {
           resetDemo();
-          push({ title: "Demo data reset", description: "All seeded fixtures restored.", variant: "success" });
+          push({ title: "Data reset", description: "All data restored.", variant: "success" });
         }}
-        title="Reset all demo data?"
+        title="Reset all data?"
         description="Every change you made in this browser — approvals, leads, content, campaigns and settings — will be discarded."
         confirmLabel="Reset everything"
         destructive

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import {
   BookOpen,
   Download,
@@ -53,6 +53,7 @@ export default function KnowledgePage() {
   const [status, setStatus] = useState<StatusFilter>("all");
   const [visibility, setVisibility] = useState<"all" | KnowledgeDoc["visibility"]>("all");
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<KnowledgeDoc | null>(null);
   const [preview, setPreview] = useState<KnowledgeDoc | null>(null);
@@ -67,7 +68,7 @@ export default function KnowledgePage() {
   const [error, setError] = useState("");
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     return docs.filter((doc) => {
       if (category !== "all" && doc.category !== category) return false;
       if (status !== "all" && doc.status !== status) return false;
@@ -80,7 +81,7 @@ export default function KnowledgePage() {
         doc.category.toLowerCase().includes(q)
       );
     });
-  }, [docs, category, status, visibility, query]);
+  }, [docs, category, status, visibility, deferredQuery]);
 
   const stats = useMemo(() => {
     const indexed = docs.filter((doc) => doc.status === "indexed");
@@ -99,7 +100,7 @@ export default function KnowledgePage() {
   const reindex = (doc: KnowledgeDoc) => {
     setDocs((prev) => prev.map((item) => (item.id === doc.id ? { ...item, status: "processing", chunks: 0 } : item)));
     push({
-      title: "Re-index queued (demo)",
+      title: "Re-index queued",
       description: `${doc.title} will be re-chunked in this browser.`,
       variant: "info",
     });
@@ -147,7 +148,7 @@ export default function KnowledgePage() {
     setUploadOpen(false);
     setForm({ title: "", category: "Services", fileType: "pdf", locale: "en", visibility: "all_agents" });
     setError("");
-    push({ title: "Document uploaded (demo)", description: `${title} queued for indexing.`, variant: "success" });
+    push({ title: "Document uploaded", description: `${title} queued for indexing.`, variant: "success" });
     window.setTimeout(() => {
       setDocs((prev) =>
         prev.map((item) => (item.id === id ? { ...item, status: "indexed", chunks: Math.round(item.sizeKb / 9) } : item)),
@@ -397,14 +398,14 @@ export default function KnowledgePage() {
               </div>
               <div className="grid grid-cols-2 gap-3 pt-1 text-[11.5px]">
                 <div className="rounded-lg border border-border bg-surface-2/40 p-2.5">
-                  <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Bangla docs</p>
-                  <p className="mt-0.5 text-[14px] font-semibold tabular">
+                  <p className="text-[10px] text-muted-2">Bangla docs</p>
+                  <p className="mt-0.5 text-[14px] font-medium tabular">
                     {docs.filter((doc) => doc.locale === "bn").length}
                   </p>
                 </div>
                 <div className="rounded-lg border border-border bg-surface-2/40 p-2.5">
-                  <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">English docs</p>
-                  <p className="mt-0.5 text-[14px] font-semibold tabular">
+                  <p className="text-[10px] text-muted-2">English docs</p>
+                  <p className="mt-0.5 text-[14px] font-medium tabular">
                     {docs.filter((doc) => doc.locale === "en").length}
                   </p>
                 </div>
@@ -466,7 +467,7 @@ export default function KnowledgePage() {
             { step: "4", title: "Cite", detail: "Every answer records the document id and version used." },
           ].map((item) => (
             <div key={item.step} className="flex gap-3">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-[12px] font-semibold text-primary">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-[12px] font-medium text-primary">
                 {item.step}
               </span>
               <div>
@@ -607,7 +608,7 @@ export default function KnowledgePage() {
               </div>
             </dl>
             <div className="rounded-lg border border-border bg-surface-2/40 p-3">
-              <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">What the agent will see</p>
+              <p className="text-[10px] text-muted-2">What the agent will see</p>
               <p className="mt-1.5 text-[11.5px] leading-5 text-muted">
                 When a customer asks something covered by this document, the agent retrieves the closest passages and
                 answers only from them, quoting {preview.id} (v{preview.version}) in the internal citation record.
@@ -615,7 +616,7 @@ export default function KnowledgePage() {
             </div>
             <EmptyState
               icon={<Eye className="size-5" />}
-              title="Full text is not rendered in the demo"
+              title="Full text is not rendered here"
               description="The production workspace shows the extracted text and the passage boundaries used for retrieval."
             />
           </div>
@@ -632,7 +633,7 @@ export default function KnowledgePage() {
           }
         }}
         title="Delete this document?"
-        description="Agents will immediately stop citing it. This cannot be undone in the demo workspace."
+        description="Agents will immediately stop citing it. This cannot be undone."
         confirmLabel="Delete document"
         destructive
       />

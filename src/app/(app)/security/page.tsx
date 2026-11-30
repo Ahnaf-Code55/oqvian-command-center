@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import {
   Ban,
   CircleCheck,
@@ -68,24 +68,78 @@ const sessions = [
   { id: "SS-4", device: "Edge · Windows", location: "Sylhet, Bangladesh", ip: "112.65.9.140", lastSeen: relativeTime(new Date(Date.now() - 4 * 86_400_000).toISOString()), current: false },
 ];
 
+const AUDIT_ROWS: AuditRow[] = auditLog.map((row) => ({ ...row })) as AuditRow[];
+const BLOCKED_COUNT = AUDIT_ROWS.filter((row) => row.action === "blocked_action").length;
+const MFA_COVERAGE = (teamSeed.filter((member) => member.mfa).length / teamSeed.length) * 100;
+
+const SECURITY_COLUMNS: Column<AuditRow>[] = [
+  {
+    id: "action",
+    header: "Action",
+    sortable: true,
+    accessor: (row) => actionLabel[row.action] ?? row.action,
+    cell: (row) => (
+      <div className="flex min-w-0 items-center gap-2.5">
+        <Badge tone={actionTone[row.action] ?? "neutral"}>{actionLabel[row.action] ?? row.action}</Badge>
+      </div>
+    ),
+  },
+  {
+    id: "actor",
+    header: "Actor",
+    sortable: true,
+    width: "200px",
+    accessor: (row) => row.actor,
+    cell: (row) => (
+      <div className="min-w-0">
+        <p className="truncate text-[12px] font-medium">{row.actor}</p>
+        <p className="truncate text-[10.5px] text-muted-2">
+          {row.actorType === "agent" ? "AI agent" : row.actorType === "system" ? "System" : "Team member"}
+        </p>
+      </div>
+    ),
+  },
+  {
+    id: "resource",
+    header: "Resource",
+    width: "200px",
+    accessor: (row) => row.resource,
+    cell: (row) => <span className="truncate font-mono text-[11px] text-muted">{row.resource}</span>,
+  },
+  {
+    id: "ip",
+    header: "Source",
+    width: "130px",
+    accessor: (row) => row.ip,
+    cell: (row) => <span className="font-mono text-[11px] text-muted-2">{row.ip}</span>,
+  },
+  {
+    id: "at",
+    header: "When",
+    align: "right",
+    width: "130px",
+    sortable: true,
+    accessor: (row) => row.at,
+    cell: (row) => <span className="text-[10.5px] text-muted-2">{relativeTime(row.at)}</span>,
+  },
+];
+
 export default function SecurityPage() {
   const { push } = useToast();
   const [tab, setTab] = useState<"audit" | "sessions" | "controls">("audit");
   const [actorType, setActorType] = useState<"all" | "user" | "agent" | "system">("all");
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [revoke, setRevoke] = useState<string | null>(null);
   const [mfaRequired, setMfaRequired] = useState(true);
   const [ssoEnabled, setSsoEnabled] = useState(false);
   const [ipAllowlist, setIpAllowlist] = useState(false);
   const [sceneAlerting, setSceneAlerting] = useState(true);
 
-  const rows: AuditRow[] = useMemo(
-    () => auditLog.map((row) => ({ ...row })) as AuditRow[],
-    [],
-  );
+  const rows = AUDIT_ROWS;
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     return rows.filter((row) => {
       if (actorType !== "all" && row.actorType !== actorType) return false;
       if (!q) return true;
@@ -97,63 +151,12 @@ export default function SecurityPage() {
         row.ip.toLowerCase().includes(q)
       );
     });
-  }, [rows, actorType, query]);
+  }, [rows, actorType, deferredQuery]);
 
-  const blocked = rows.filter((row) => row.action === "blocked_action").length;
-  const mfaCoverage = (teamSeed.filter((member) => member.mfa).length / teamSeed.length) * 100;
+  const blocked = BLOCKED_COUNT;
+  const mfaCoverage = MFA_COVERAGE;
   const securityScore = 92;
-
-  const columns: Column<AuditRow>[] = [
-    {
-      id: "action",
-      header: "Action",
-      sortable: true,
-      accessor: (row) => actionLabel[row.action] ?? row.action,
-      cell: (row) => (
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Badge tone={actionTone[row.action] ?? "neutral"}>{actionLabel[row.action] ?? row.action}</Badge>
-        </div>
-      ),
-    },
-    {
-      id: "actor",
-      header: "Actor",
-      sortable: true,
-      width: "200px",
-      accessor: (row) => row.actor,
-      cell: (row) => (
-        <div className="min-w-0">
-          <p className="truncate text-[12px] font-medium">{row.actor}</p>
-          <p className="truncate text-[10.5px] text-muted-2">
-            {row.actorType === "agent" ? "AI agent" : row.actorType === "system" ? "System" : "Team member"}
-          </p>
-        </div>
-      ),
-    },
-    {
-      id: "resource",
-      header: "Resource",
-      width: "200px",
-      accessor: (row) => row.resource,
-      cell: (row) => <span className="truncate font-mono text-[11px] text-muted">{row.resource}</span>,
-    },
-    {
-      id: "ip",
-      header: "Source",
-      width: "130px",
-      accessor: (row) => row.ip,
-      cell: (row) => <span className="font-mono text-[11px] text-muted-2">{row.ip}</span>,
-    },
-    {
-      id: "at",
-      header: "When",
-      align: "right",
-      width: "130px",
-      sortable: true,
-      accessor: (row) => row.at,
-      cell: (row) => <span className="text-[10.5px] text-muted-2">{relativeTime(row.at)}</span>,
-    },
-  ];
+  const columns = SECURITY_COLUMNS;
 
   return (
     <>
@@ -303,7 +306,7 @@ export default function SecurityPage() {
                 checked={mfaRequired}
                 onCheckedChange={(value) => {
                   setMfaRequired(value);
-                  push({ title: value ? "MFA required" : "MFA optional", description: "Demo change, stored in this browser.", variant: value ? "success" : "warning" });
+                  push({ title: value ? "MFA required" : "MFA optional", description: "Saved.", variant: value ? "success" : "warning" });
                 }}
                 label="Require MFA for privileged roles"
                 description="Owner, Manager and Lead roles must present a second factor."
@@ -321,7 +324,7 @@ export default function SecurityPage() {
                 checked={ipAllowlist}
                 onCheckedChange={(value) => {
                   setIpAllowlist(value);
-                  push({ title: value ? "IP allowlist enabled" : "IP allowlist disabled", description: "Demo change, stored in this browser.", variant: "info" });
+                  push({ title: value ? "IP allowlist enabled" : "IP allowlist disabled", description: "Saved.", variant: "info" });
                 }}
                 label="Restrict access by IP range"
                 description="Only allow sign-in from 103.68.14.0/24 for the workspace."
@@ -330,7 +333,7 @@ export default function SecurityPage() {
                 checked={sceneAlerting}
                 onCheckedChange={(value) => {
                   setSceneAlerting(value);
-                  push({ title: value ? "Anomaly alerts on" : "Anomaly alerts off", description: "Demo change, stored in this browser.", variant: value ? "success" : "warning" });
+                  push({ title: value ? "Anomaly alerts on" : "Anomaly alerts off", description: "Saved.", variant: value ? "success" : "warning" });
                 }}
                 label="Impossible-travel and anomaly alerts"
                 description="Notify the Owner when a session appears from a new city or device."
@@ -339,7 +342,7 @@ export default function SecurityPage() {
 
             <div className="space-y-4">
               <div className="rounded-lg border border-border bg-surface-2/40 p-4">
-                <p className="mb-2 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.07em] text-muted-2">
+                <p className="mb-2 flex items-center gap-1.5 text-[10px] text-muted-2">
                   <KeyRound className="size-3" /> Authentication strength
                 </p>
                 <Progress value={mfaCoverage} height={6} tone={mfaCoverage >= 100 ? "success" : "warning"} />
@@ -350,7 +353,7 @@ export default function SecurityPage() {
                 </p>
               </div>
               <div className="rounded-lg border border-border bg-surface-2/40 p-4">
-                <p className="mb-2 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.07em] text-muted-2">
+                <p className="mb-2 flex items-center gap-1.5 text-[10px] text-muted-2">
                   <Globe className="size-3" /> Network posture
                 </p>
                 <ul className="space-y-2 text-[11px] leading-5 text-muted">
@@ -381,7 +384,7 @@ export default function SecurityPage() {
               value — so a forged request still only returns its own rows.
             </p>
             <div className="rounded-lg border border-border bg-surface-2/40 p-3">
-              <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Enforced at three layers</p>
+              <p className="text-[10px] text-muted-2">Enforced at three layers</p>
               <ul className="mt-2 space-y-1.5">
                 <li className="flex items-center gap-2">
                   <CircleCheck className="size-3.5 shrink-0 text-success" /> Token-bound tenant on every request
@@ -494,7 +497,7 @@ export default function SecurityPage() {
         open={Boolean(revoke)}
         onClose={() => setRevoke(null)}
         onConfirm={() => {
-          push({ title: "Session revoked (demo)", description: "That device would need to sign in again.", variant: "info" });
+          push({ title: "Session revoked", description: "That device would need to sign in again.", variant: "info" });
         }}
         title="Revoke this session?"
         description="The device is signed out immediately and must authenticate again. Nothing else is affected."

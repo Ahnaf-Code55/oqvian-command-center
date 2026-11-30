@@ -95,7 +95,7 @@ export default function ScheduledTasksPage() {
             disabled={row.status === "blocked"}
             onCheckedChange={(value) => {
               setEnabled((prev) => ({ ...prev, [row.id]: value }));
-              push({ title: value ? "Task enabled" : "Task paused", description: `${row.name} — demo change.`, variant: value ? "success" : "info" });
+              push({ title: value ? "Task enabled" : "Task paused", description: `${row.name} — updated.`, variant: value ? "success" : "info" });
             }}
           />
         </div>
@@ -157,8 +157,8 @@ export default function ScheduledTasksPage() {
           <Card key={item.label} className="flex items-center gap-3 p-3.5">
             <span className="flex size-9 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted">{item.icon}</span>
             <div>
-              <p className="text-[10.5px] uppercase tracking-[0.07em] text-muted-2">{item.label}</p>
-              <p className="text-[18px] font-semibold tabular">{item.value}</p>
+              <p className="text-[10.5px] text-muted-2">{item.label}</p>
+              <p className="text-[18px] font-medium tabular">{item.value}</p>
             </div>
           </Card>
         ))}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { startTransition, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -23,7 +23,7 @@ import { Modal, Tabs } from "@/components/ui/overlay";
 import { Checkbox, Field, Select } from "@/components/ui/form";
 import { DataTable, type Column } from "@/components/ui/table";
 import { AreaTrend, ChartLegend, DonutSplit, HorizontalBars } from "@/components/charts/charts";
-import { useAppStore, useToast } from "@/lib/store";
+import { useAppActions, useAppSelector, useToast } from "@/lib/store";
 import { socialAccounts, communityStats } from "@/lib/data/marketing";
 import { departmentLoad } from "@/lib/data/metrics";
 import { formatBdt, formatDate, formatNumber, relativeTime } from "@/lib/format";
@@ -49,8 +49,78 @@ const followerSeries = (() => {
 
 const themes = ["Full-home transformations", "Modular kitchens", "Client stories", "Design education", "Studio culture"];
 
+const TOTAL_FOLLOWERS = socialAccounts.reduce((sum, account) => sum + account.followers, 0);
+const RANGE_TABS = [
+  { id: "30" as const, label: "30 days" },
+  { id: "90" as const, label: "90 days" },
+];
+const FOLLOWER_CHART_SERIES = [
+  { key: "followers", label: "Followers", color: "var(--chart-1)" },
+  { key: "reach", label: "Weekly reach", color: "var(--chart-3)" },
+];
+const CITY_BAR_ROWS = [
+  { label: "Dhaka", value: 38_420 },
+  { label: "Chattogram", value: 9_860, color: "var(--chart-3)" },
+  { label: "Sylhet", value: 4_120 },
+  { label: "Khulna", value: 2_480 },
+  { label: "Rajshahi", value: 1_960 },
+];
+const FMT_NUM = (value: number) => formatNumber(value);
+
+const TOP_POST_COLUMNS: Column<ContentItem>[] = [
+  {
+    id: "title",
+    header: "Post",
+    cell: (row) => (
+      <div className="min-w-0">
+        <p className="truncate text-[12px] font-medium">{row.title}</p>
+        <p className="text-[10.5px] text-muted-2">
+          {row.category} · {row.mediaKind} ·{" "}
+          {row.scheduledFor ? formatDate(row.scheduledFor, { short: true }) : "unscheduled"}
+        </p>
+      </div>
+    ),
+    accessor: (row) => row.title,
+  },
+  {
+    id: "platform",
+    header: "Channel",
+    width: "110px",
+    cell: (row) => <span className="text-[11.5px] capitalize text-muted">{row.platform}</span>,
+    accessor: (row) => row.platform,
+  },
+  {
+    id: "reach",
+    header: "Reach",
+    align: "right",
+    width: "90px",
+    cell: (row) => <span className="tabular text-[11.5px]">{formatNumber(row.metrics?.reach ?? 0)}</span>,
+    accessor: (row) => row.metrics?.reach ?? 0,
+  },
+  {
+    id: "engagement",
+    header: "Engagement",
+    align: "right",
+    width: "110px",
+    cell: (row) => {
+      const rate = row.metrics && row.metrics.reach ? (row.metrics.engagement / row.metrics.reach) * 100 : 0;
+      return <span className="tabular text-[11.5px] text-muted">{rate.toFixed(1)}%</span>;
+    },
+    accessor: (row) => (row.metrics?.reach ? (row.metrics.engagement / row.metrics.reach) * 100 : 0),
+  },
+  {
+    id: "status",
+    header: "Status",
+    width: "100px",
+    align: "right",
+    cell: (row) => <Badge tone={row.status === "published" ? "success" : "outline"}>{row.status}</Badge>,
+    accessor: (row) => row.status,
+  },
+];
+
 export default function MarketingPage() {
-  const { content, addContent } = useAppStore();
+  const content = useAppSelector((s) => s.content);
+  const { addContent } = useAppActions();
   const { push } = useToast();
   const router = useRouter();
   const [range, setRange] = useState<"30" | "90">("30");
@@ -58,16 +128,23 @@ export default function MarketingPage() {
   const [selectedThemes, setSelectedThemes] = useState<string[]>([themes[0], themes[2]]);
   const [cadence, setCadence] = useState("4");
 
-  const followers = socialAccounts.reduce((sum, account) => sum + account.followers, 0);
-  const published = content.filter((item) => item.status === "published");
-  const scheduled = content.filter((item) => item.status === "scheduled" || item.status === "approved");
-  const awaiting = content.filter((item) => item.approval === "pending");
+  const followers = TOTAL_FOLLOWERS;
+  const { published, scheduled, awaiting } = useMemo(() => {
+    const pub: ContentItem[] = [];
+    const sched: ContentItem[] = [];
+    const wait: ContentItem[] = [];
+    for (const item of content) {
+      if (item.status === "published") pub.push(item);
+      if (item.status === "scheduled" || item.status === "approved") sched.push(item);
+      if (item.approval === "pending") wait.push(item);
+    }
+    return { published: pub, scheduled: sched, awaiting: wait };
+  }, [content]);
 
   const platformMix = useMemo(() => {
-    const publishedItems = published;
-    const fb = publishedItems.filter((item) => item.platform !== "instagram").length;
-    const ig = publishedItems.filter((item) => item.platform !== "facebook").length;
-    const both = publishedItems.filter((item) => item.platform === "both").length;
+    const fb = published.filter((item) => item.platform !== "instagram").length;
+    const ig = published.filter((item) => item.platform !== "facebook").length;
+    const both = published.filter((item) => item.platform === "both").length;
     return [
       { name: "Facebook", value: fb + both, color: "var(--chart-1)" },
       { name: "Instagram", value: ig + both, color: "var(--chart-2)" },
@@ -83,56 +160,9 @@ export default function MarketingPage() {
     [published],
   );
 
-  const columns: Column<ContentItem>[] = [
-    {
-      id: "title",
-      header: "Post",
-      cell: (row) => (
-        <div className="min-w-0">
-          <p className="truncate text-[12px] font-medium">{row.title}</p>
-          <p className="text-[10.5px] text-muted-2">
-            {row.category} · {row.mediaKind} ·{" "}
-            {row.scheduledFor ? formatDate(row.scheduledFor, { short: true }) : "unscheduled"}
-          </p>
-        </div>
-      ),
-      accessor: (row) => row.title,
-    },
-    {
-      id: "platform",
-      header: "Channel",
-      width: "110px",
-      cell: (row) => <span className="text-[11.5px] capitalize text-muted">{row.platform}</span>,
-      accessor: (row) => row.platform,
-    },
-    {
-      id: "reach",
-      header: "Reach",
-      align: "right",
-      width: "90px",
-      cell: (row) => <span className="tabular text-[11.5px]">{formatNumber(row.metrics?.reach ?? 0)}</span>,
-      accessor: (row) => row.metrics?.reach ?? 0,
-    },
-    {
-      id: "engagement",
-      header: "Engagement",
-      align: "right",
-      width: "110px",
-      cell: (row) => {
-        const rate = row.metrics && row.metrics.reach ? (row.metrics.engagement / row.metrics.reach) * 100 : 0;
-        return <span className="tabular text-[11.5px] text-muted">{rate.toFixed(1)}%</span>;
-      },
-      accessor: (row) => (row.metrics?.reach ? (row.metrics.engagement / row.metrics.reach) * 100 : 0),
-    },
-    {
-      id: "status",
-      header: "Status",
-      width: "100px",
-      align: "right",
-      cell: (row) => <Badge tone={row.status === "published" ? "success" : "outline"}>{row.status}</Badge>,
-      accessor: (row) => row.status,
-    },
-  ];
+  const openStudio = useCallback(() => {
+    startTransition(() => router.push("/marketing/content-studio"));
+  }, [router]);
 
   const generatePlan = () => {
     const count = Number(cadence);
@@ -157,7 +187,7 @@ export default function MarketingPage() {
           scheduledFor: new Date(now + offset * 86_400_000).toISOString(),
           agentSlug: "content-planner",
           category: theme.split(" ")[0],
-          accent: "from-sky-500/25 to-violet-700/10",
+          accent: "bg-surface-3",
         });
       }
     });
@@ -178,25 +208,16 @@ export default function MarketingPage() {
           </>
         }
         title="Marketing"
-        description="Five agents run the content engine: plan, write in Bangla and English, design, schedule, and measure. Publishing still waits for a human."
+        description="Plan, write, design, schedule and measure. Publishing waits for a human."
         meta={
           <>
             <Badge tone="success" dot>4 of 5 agents working</Badge>
             <Badge tone="warning">{awaiting.length} posts awaiting approval</Badge>
-            <SourceTag source="demo" />
           </>
         }
         actions={
           <>
-            <Tabs
-              value={range}
-              onValueChange={setRange}
-              size="sm"
-              tabs={[
-                { id: "30", label: "30 days" },
-                { id: "90", label: "90 days" },
-              ]}
-            />
+            <Tabs value={range} onValueChange={setRange} size="sm" tabs={RANGE_TABS} />
             <Button
               size="sm"
               variant="secondary"
@@ -241,7 +262,7 @@ export default function MarketingPage() {
               </span>
               <Delta value={item.delta} />
             </div>
-            <p className="mt-2 text-[21px] font-semibold tabular tracking-[-0.02em]">{item.value}</p>
+            <p className="mt-2 text-[21px] font-medium tabular tracking-[-0.02em]">{item.value}</p>
             <p className="mt-0.5 truncate text-[10px] text-muted-2">{item.hint}</p>
           </Card>
         ))}
@@ -260,23 +281,20 @@ export default function MarketingPage() {
               data={followerSeries}
               xKey="week"
               height={250}
-              series={[
-                { key: "followers", label: "Followers", color: "var(--chart-1)" },
-                { key: "reach", label: "Weekly reach", color: "var(--chart-3)" },
-              ]}
-              fmt={(value) => formatNumber(value)}
+              series={FOLLOWER_CHART_SERIES}
+              fmt={FMT_NUM}
             />
             <div className="mt-2 grid grid-cols-3 gap-3 border-t border-border pt-3">
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Best week</p>
+                <p className="text-[10px] text-muted-2">Best week</p>
                 <p className="text-[12px] font-medium">W9 · +2,840 followers</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Avg engagement</p>
+                <p className="text-[10px] text-muted-2">Avg engagement</p>
                 <p className="text-[12px] font-medium">6.8% per post</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Growth driver</p>
+                <p className="text-[10px] text-muted-2">Growth driver</p>
                 <p className="text-[12px] font-medium">Duplex walkthrough series</p>
               </div>
             </div>
@@ -302,11 +320,11 @@ export default function MarketingPage() {
             />
             <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3">
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Best post</p>
+                <p className="text-[10px] text-muted-2">Best post</p>
                 <p className="truncate text-[11.5px] font-medium">{topPosts[0]?.title ?? "—"}</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Best time</p>
+                <p className="text-[10px] text-muted-2">Best time</p>
                 <p className="text-[11.5px] font-medium">Thu · 9–11 pm</p>
               </div>
             </div>
@@ -314,8 +332,8 @@ export default function MarketingPage() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[1.5fr_1fr]">
-        <Card>
+      <div className="below-fold mt-4 grid gap-4 xl:grid-cols-[1.5fr_1fr]">
+        <Card className="card-contain">
           <CardHeader
             title="Top performing posts"
             subtitle="Ranked by reach. Click a row to open it in the content studio."
@@ -326,7 +344,7 @@ export default function MarketingPage() {
               </Link>
             }
           />
-          <DataTable data={topPosts} columns={columns} pageSize={5} dense onRowClick={() => router.push("/marketing/content-studio")} />
+          <DataTable data={topPosts} columns={TOP_POST_COLUMNS} pageSize={5} dense onRowClick={openStudio} />
         </Card>
 
         <Card>
@@ -365,20 +383,11 @@ export default function MarketingPage() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
-        <Card>
+      <div className="below-fold mt-4 grid gap-4 xl:grid-cols-3">
+        <Card className="card-contain">
           <CardHeader title="Audience by city" subtitle="Top six locations, all channels." icon={<Users className="size-4" />} />
           <CardBody>
-            <HorizontalBars
-              rows={[
-                { label: "Dhaka", value: 38_420 },
-                { label: "Chattogram", value: 9_860, color: "var(--chart-3)" },
-                { label: "Sylhet", value: 4_120 },
-                { label: "Khulna", value: 2_480 },
-                { label: "Rajshahi", value: 1_960 },
-              ]}
-              fmt={(value) => formatNumber(value)}
-            />
+            <HorizontalBars rows={CITY_BAR_ROWS} fmt={FMT_NUM} />
             <p className="mt-3 text-[10.5px] text-muted-2">Chattogram grew 11.8% this month — the fastest of any city.</p>
           </CardBody>
         </Card>
@@ -401,13 +410,13 @@ export default function MarketingPage() {
           <CardHeader title="Content budget signal" subtitle="What organic reach is worth." icon={<TrendingUp className="size-4" />} />
           <CardBody className="space-y-3">
             <div className="rounded-lg border border-border bg-surface p-3">
-              <p className="text-[10.5px] uppercase tracking-[0.07em] text-muted-2">Estimated organic value</p>
-              <p className="mt-1 text-[18px] font-semibold tabular">{formatBdt(1_284_000)}</p>
+              <p className="text-[10.5px] text-muted-2">Estimated organic value</p>
+              <p className="mt-1 text-[18px] font-medium tabular">{formatBdt(1_284_000)}</p>
               <p className="text-[10.5px] text-muted-2">Equivalent paid reach at ৳980 CPM</p>
             </div>
             <div className="rounded-lg border border-border bg-surface p-3">
-              <p className="text-[10.5px] uppercase tracking-[0.07em] text-muted-2">Cost to produce</p>
-              <p className="mt-1 text-[18px] font-semibold tabular">{formatBdt(31_200)}</p>
+              <p className="text-[10.5px] text-muted-2">Cost to produce</p>
+              <p className="mt-1 text-[18px] font-medium tabular">{formatBdt(31_200)}</p>
               <p className="text-[10.5px] text-muted-2">Agent tokens + design time, October</p>
             </div>
             <Badge tone="warning">Estimated, not measured</Badge>

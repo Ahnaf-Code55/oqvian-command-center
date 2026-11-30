@@ -189,7 +189,7 @@ export default function SalesAnalyticsPage() {
               <span className="text-muted-2">{item.icon}</span>
               {item.label}
             </div>
-            <p className="mt-2 text-[21px] font-semibold tabular tracking-[-0.02em]">{item.value}</p>
+            <p className="mt-2 text-[21px] font-medium tabular tracking-[-0.02em]">{item.value}</p>
             <p className="mt-0.5 text-[10px] text-muted-2">{item.hint}</p>
           </Card>
         ))}

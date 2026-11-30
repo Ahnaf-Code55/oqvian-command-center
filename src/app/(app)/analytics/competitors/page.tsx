@@ -93,7 +93,7 @@ export default function CompetitorsPage() {
               <span className="text-muted-2">{item.icon}</span>
               {item.label}
             </div>
-            <p className="mt-2 text-[21px] font-semibold tabular tracking-[-0.02em]">{item.value}</p>
+            <p className="mt-2 text-[21px] font-medium tabular tracking-[-0.02em]">{item.value}</p>
             <p className="mt-0.5 text-[10px] text-muted-2">{item.hint}</p>
           </Card>
         ))}
@@ -137,7 +137,7 @@ export default function CompetitorsPage() {
                   <Building className="size-4" />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-[13px] font-semibold">{item.name}</p>
+                  <p className="truncate text-[13px] font-medium">{item.name}</p>
                   <p className="truncate text-[11px] text-muted-2">{item.positioning}</p>
                 </div>
               </div>
@@ -146,16 +146,16 @@ export default function CompetitorsPage() {
             <CardBody className="space-y-3 pt-0">
               <div className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-surface-2/40 p-2.5 text-center">
                 <div>
-                  <p className="text-[9.5px] uppercase tracking-[0.07em] text-muted-2">Followers</p>
-                  <p className="mt-0.5 text-[12.5px] font-semibold tabular">{formatNumber(item.followers)}</p>
+                  <p className="text-[9.5px] text-muted-2">Followers</p>
+                  <p className="mt-0.5 text-[12.5px] font-medium tabular">{formatNumber(item.followers)}</p>
                 </div>
                 <div>
-                  <p className="text-[9.5px] uppercase tracking-[0.07em] text-muted-2">Posts / wk</p>
-                  <p className="mt-0.5 text-[12.5px] font-semibold tabular">{item.postsPerWeek}</p>
+                  <p className="text-[9.5px] text-muted-2">Posts / wk</p>
+                  <p className="mt-0.5 text-[12.5px] font-medium tabular">{item.postsPerWeek}</p>
                 </div>
                 <div>
-                  <p className="text-[9.5px] uppercase tracking-[0.07em] text-muted-2">Engagement</p>
-                  <p className="mt-0.5 text-[12.5px] font-semibold tabular">{item.avgEngagement}%</p>
+                  <p className="text-[9.5px] text-muted-2">Engagement</p>
+                  <p className="mt-0.5 text-[12.5px] font-medium tabular">{item.avgEngagement}%</p>
                 </div>
               </div>
               <div>

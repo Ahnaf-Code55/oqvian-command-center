@@ -21,7 +21,7 @@ import { FunnelSteps, HorizontalBars } from "@/components/charts/charts";
 import { AddLeadButton } from "@/components/domain/add-lead";
 import { LeadDetailSheet, LeadScore, LeadStageBadge } from "@/components/domain/lead-detail";
 import { ProvenanceNote, SourceTag } from "@/components/domain/bits";
-import { useAppStore } from "@/lib/store";
+import { useAppSelector } from "@/lib/store";
 import { leadStageLabels, leadStageOrder } from "@/lib/data/crm";
 import { funnel } from "@/lib/data/metrics";
 import { formatBdt, formatDate, formatNumber, relativeTime } from "@/lib/format";
@@ -38,83 +38,116 @@ const stageProbability: Record<string, number> = {
   lost: 0,
 };
 
+const SALES_RANGE_TABS = [
+  { id: "month" as const, label: "This month" },
+  { id: "quarter" as const, label: "Quarter" },
+];
+const DEAL_FUNNEL_STEPS = funnel.slice(4);
+const FMT_COMPACT_BDT = (value: number) => formatBdt(value, { compact: true });
+const FMT_NUM = (value: number) => formatNumber(value);
+
+const SALES_LEAD_COLUMNS: Column<Lead>[] = [
+  {
+    id: "name",
+    header: "Lead",
+    cell: (row) => (
+      <div className="min-w-0">
+        <p className="truncate text-[12px] font-medium">{row.name}</p>
+        <p className="truncate text-[10.5px] text-muted-2">{row.requirement}</p>
+      </div>
+    ),
+    accessor: (row) => row.name,
+  },
+  {
+    id: "score",
+    header: "Score",
+    width: "110px",
+    cell: (row) => <LeadScore value={row.score} />,
+    accessor: (row) => row.score,
+  },
+  {
+    id: "stage",
+    header: "Stage",
+    width: "130px",
+    cell: (row) => <LeadStageBadge stage={row.stage} />,
+    accessor: (row) => row.stage,
+  },
+  {
+    id: "value",
+    header: "Value",
+    align: "right",
+    width: "100px",
+    cell: (row) => <span className="tabular text-[11.5px]">{formatBdt(row.valueBdt, { compact: true })}</span>,
+    accessor: (row) => row.valueBdt,
+  },
+  {
+    id: "followUp",
+    header: "Follow-up",
+    align: "right",
+    width: "110px",
+    cell: (row) => <span className="text-[10.5px] text-muted-2">{formatDate(row.followUpAt, { short: true })}</span>,
+    accessor: (row) => row.followUpAt,
+  },
+];
+
 export default function SalesPage() {
-  const { leads } = useAppStore();
+  const leads = useAppSelector((s) => s.leads);
   const [range, setRange] = useState<"month" | "quarter">("month");
   const [activeLead, setActiveLead] = useState<Lead | null>(null);
 
-  const open = leads.filter((lead) => lead.stage !== "converted" && lead.stage !== "lost");
-  const won = leads.filter((lead) => lead.stage === "converted");
-  const lost = leads.filter((lead) => lead.stage === "lost");
-  const pipelineValue = open.reduce((sum, lead) => sum + lead.valueBdt, 0);
-  const weighted = open.reduce((sum, lead) => sum + lead.valueBdt * (stageProbability[lead.stage] ?? 0.2), 0);
-  const wonValue = won.reduce((sum, lead) => sum + lead.valueBdt, 0);
-  const avgDeal = won.length ? wonValue / won.length : 0;
-  const winRate = won.length + lost.length ? (won.length / (won.length + lost.length)) * 100 : 0;
+  const { open, won, pipelineValue, weighted, wonValue, avgDeal, winRate, atRiskCount, hotLeads, followUps } = useMemo(() => {
+    const openList: Lead[] = [];
+    const wonList: Lead[] = [];
+    let lostCount = 0;
+    let pipe = 0;
+    let w = 0;
+    let wonVal = 0;
+    let atRisk = 0;
+    for (const lead of leads) {
+      if (lead.stage === "converted") {
+        wonList.push(lead);
+        wonVal += lead.valueBdt;
+      } else if (lead.stage === "lost") {
+        lostCount++;
+      } else {
+        openList.push(lead);
+        pipe += lead.valueBdt;
+        w += lead.valueBdt * (stageProbability[lead.stage] ?? 0.2);
+        if (lead.score < 60) atRisk++;
+      }
+    }
+    return {
+      open: openList,
+      won: wonList,
+      pipelineValue: pipe,
+      weighted: w,
+      wonValue: wonVal,
+      avgDeal: wonList.length ? wonVal / wonList.length : 0,
+      winRate: wonList.length + lostCount ? (wonList.length / (wonList.length + lostCount)) * 100 : 0,
+      atRiskCount: atRisk,
+      hotLeads: [...openList].sort((a, b) => b.score - a.score).slice(0, 8),
+      followUps: [...openList].sort((a, b) => Date.parse(a.followUpAt) - Date.parse(b.followUpAt)).slice(0, 5),
+    };
+  }, [leads]);
 
-  const stageRows = useMemo(
-    () =>
-      leadStageOrder
-        .filter((stage) => stage !== "lost")
-        .map((stage) => {
-          const items = leads.filter((lead) => lead.stage === stage);
-          return {
-            stage: leadStageLabels[stage],
-            leads: items.length,
-            value: items.reduce((sum, lead) => sum + lead.valueBdt, 0),
-          };
-        }),
-    [leads],
-  );
-
-  const followUps = useMemo(
-    () => [...open].sort((a, b) => new Date(a.followUpAt).getTime() - new Date(b.followUpAt).getTime()).slice(0, 5),
-    [open],
-  );
-
-  const columns: Column<Lead>[] = [
-    {
-      id: "name",
-      header: "Lead",
-      cell: (row) => (
-        <div className="min-w-0">
-          <p className="truncate text-[12px] font-medium">{row.name}</p>
-          <p className="truncate text-[10.5px] text-muted-2">{row.requirement}</p>
-        </div>
-      ),
-      accessor: (row) => row.name,
-    },
-    {
-      id: "score",
-      header: "Score",
-      width: "110px",
-      cell: (row) => <LeadScore value={row.score} />,
-      accessor: (row) => row.score,
-    },
-    {
-      id: "stage",
-      header: "Stage",
-      width: "130px",
-      cell: (row) => <LeadStageBadge stage={row.stage} />,
-      accessor: (row) => row.stage,
-    },
-    {
-      id: "value",
-      header: "Value",
-      align: "right",
-      width: "100px",
-      cell: (row) => <span className="tabular text-[11.5px]">{formatBdt(row.valueBdt, { compact: true })}</span>,
-      accessor: (row) => row.valueBdt,
-    },
-    {
-      id: "followUp",
-      header: "Follow-up",
-      align: "right",
-      width: "110px",
-      cell: (row) => <span className="text-[10.5px] text-muted-2">{formatDate(row.followUpAt, { short: true })}</span>,
-      accessor: (row) => row.followUpAt,
-    },
-  ];
+  const { stageRows, stageBarRows, biggestStage } = useMemo(() => {
+    const rows = leadStageOrder
+      .filter((stage) => stage !== "lost")
+      .map((stage) => {
+        const items = leads.filter((lead) => lead.stage === stage);
+        return {
+          stage: leadStageLabels[stage],
+          leads: items.length,
+          value: items.reduce((sum, lead) => sum + lead.valueBdt, 0),
+        };
+      });
+    const best = rows.reduce((b, row) => (row.value > (b?.value ?? 0) ? row : b), rows[0]);
+    return {
+      stageRows: rows,
+      stageBarRows: rows.map((row) => ({ label: row.stage, value: row.value })),
+      biggestStage: best?.stage,
+    };
+  }, [leads]);
 
   return (
     <>
@@ -136,15 +169,7 @@ export default function SalesPage() {
         }
         actions={
           <>
-            <Tabs
-              value={range}
-              onValueChange={setRange}
-              size="sm"
-              tabs={[
-                { id: "month", label: "This month" },
-                { id: "quarter", label: "Quarter" },
-              ]}
-            />
+            <Tabs value={range} onValueChange={setRange} size="sm" tabs={SALES_RANGE_TABS} />
             <Link href="/sales/pipeline">
               <Button size="sm" variant="secondary" icon={<ChartColumn className="size-3.5" />}>Pipeline</Button>
             </Link>
@@ -169,7 +194,7 @@ export default function SalesPage() {
               </span>
               <Delta value={item.delta} />
             </div>
-            <p className="mt-2 text-[21px] font-semibold tabular tracking-[-0.02em]">{item.value}</p>
+            <p className="mt-2 text-[21px] font-medium tabular tracking-[-0.02em]">{item.value}</p>
             <p className="mt-0.5 truncate text-[10px] text-muted-2">{item.hint}</p>
           </Card>
         ))}
@@ -179,22 +204,19 @@ export default function SalesPage() {
         <Card>
           <CardHeader title="Pipeline by stage" subtitle="Count and value of every open lead." icon={<ChartColumn className="size-4" />} />
           <CardBody>
-            <HorizontalBars
-              rows={stageRows.map((row) => ({ label: row.stage, value: row.value }))}
-              fmt={(value) => formatBdt(value, { compact: true })}
-            />
+            <HorizontalBars rows={stageBarRows} fmt={FMT_COMPACT_BDT} />
             <div className="mt-3 grid grid-cols-3 gap-3 border-t border-border pt-3">
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Biggest stage</p>
-                <p className="text-[12px] font-medium">{stageRows.reduce((best, row) => (row.value > (best?.value ?? 0) ? row : best), stageRows[0])?.stage}</p>
+                <p className="text-[10px] text-muted-2">Biggest stage</p>
+                <p className="text-[12px] font-medium">{biggestStage}</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">Leads in play</p>
+                <p className="text-[10px] text-muted-2">Leads in play</p>
                 <p className="text-[12px] font-medium tabular">{open.length}</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase tracking-[0.07em] text-muted-2">At-risk</p>
-                <p className="text-[12px] font-medium text-warning">{open.filter((lead) => lead.score < 60).length} below 60</p>
+                <p className="text-[10px] text-muted-2">At-risk</p>
+                <p className="text-[12px] font-medium text-warning">{atRiskCount} below 60</p>
               </div>
             </div>
           </CardBody>
@@ -203,7 +225,7 @@ export default function SalesPage() {
         <Card>
           <CardHeader title="Deal funnel" subtitle="Last 30 days, all channels." icon={<Filter className="size-4" />} />
           <CardBody>
-            <FunnelSteps steps={funnel.slice(4)} fmt={(value) => formatNumber(value)} />
+            <FunnelSteps steps={DEAL_FUNNEL_STEPS} fmt={FMT_NUM} />
             <p className="mt-3 text-[10.5px] leading-4 text-muted-2">
               Conversation-to-lead is 20.9%. Lead-to-qualified is 53%. The drop that matters most is proposal-to-won.
             </p>
@@ -211,8 +233,8 @@ export default function SalesPage() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[1.55fr_1fr]">
-        <Card>
+      <div className="below-fold mt-4 grid gap-4 xl:grid-cols-[1.55fr_1fr]">
+        <Card className="card-contain">
           <CardHeader
             title="Hottest open leads"
             subtitle="Ranked by score. Click a row to work the lead."
@@ -224,8 +246,8 @@ export default function SalesPage() {
             }
           />
           <DataTable
-            data={[...open].sort((a, b) => b.score - a.score).slice(0, 8)}
-            columns={columns}
+            data={hotLeads}
+            columns={SALES_LEAD_COLUMNS}
             pageSize={8}
             dense
             onRowClick={setActiveLead}
@@ -291,7 +313,7 @@ export default function SalesPage() {
           <Link key={item.href} href={item.href}>
             <Card hover className="h-full p-4">
               <span className="flex size-7 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted">{item.icon}</span>
-              <p className="mt-2 text-[12.5px] font-semibold">{item.title}</p>
+              <p className="mt-2 text-[12.5px] font-medium">{item.title}</p>
               <p className="mt-0.5 text-[11px] leading-4 text-muted">{item.body}</p>
             </Card>
           </Link>

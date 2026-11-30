@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import {
   BrainCircuit,
   Database,
@@ -216,10 +216,72 @@ const typeMeta: Record<MemoryType, { label: string; tone: "primary" | "accent" |
   policy: { label: "Policy", tone: "success" },
 };
 
+const MEMORY_COLUMNS: Column<MemoryEntry>[] = [
+  {
+    id: "scope",
+    header: "Memory",
+    cell: (row) => (
+      <div className="min-w-0">
+        <div className="flex items-center gap-1.5">
+          <span className="text-[12px] font-medium">{row.scope}</span>
+          {row.pinned && <Pin className="size-3 text-primary" />}
+        </div>
+        <p className="mt-0.5 line-clamp-1 max-w-[420px] text-[11px] text-muted">{row.content}</p>
+      </div>
+    ),
+    accessor: (row) => row.scope,
+  },
+  {
+    id: "type",
+    header: "Type",
+    width: "132px",
+    cell: (row) => <Badge tone={typeMeta[row.type].tone}>{typeMeta[row.type].label}</Badge>,
+    accessor: (row) => row.type,
+  },
+  {
+    id: "agent",
+    header: "Owning agent",
+    cell: (row) => <span className="text-[11.5px] text-muted">{row.agent}</span>,
+    accessor: (row) => row.agent,
+  },
+  {
+    id: "confidence",
+    header: "Confidence",
+    width: "110px",
+    align: "right",
+    cell: (row) => (
+      <div className="flex items-center justify-end gap-2">
+        <Progress value={row.confidence * 100} height={4} className="w-12" tone={row.confidence > 0.85 ? "success" : "warning"} />
+        <span className="text-[11px] tabular text-muted">{Math.round(row.confidence * 100)}%</span>
+      </div>
+    ),
+    accessor: (row) => row.confidence,
+  },
+  {
+    id: "uses",
+    header: "Retrieved",
+    width: "90px",
+    align: "right",
+    cell: (row) => <span className="tabular text-[11.5px] text-muted">{row.uses}×</span>,
+    accessor: (row) => row.uses,
+  },
+  {
+    id: "updated",
+    header: "Updated",
+    width: "110px",
+    align: "right",
+    cell: (row) => <span className="text-[11px] text-muted-2">{relativeTime(row.updatedAt)}</span>,
+    accessor: (row) => row.updatedAt,
+  },
+];
+
+const UNIQUE_MEMORY_AGENTS = Array.from(new Set(memorySeed.map((entry) => entry.agent))).sort();
+
 export default function AgentMemoryPage() {
   const { push } = useToast();
   const [entries, setEntries] = useState<MemoryEntry[]>(memorySeed);
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [type, setType] = useState<"all" | MemoryType>("all");
   const [agentFilter, setAgentFilter] = useState("all");
   const [selected, setSelected] = useState<MemoryEntry | null>(null);
@@ -228,13 +290,10 @@ export default function AgentMemoryPage() {
   const [policyOpen, setPolicyOpen] = useState(false);
   const [retention, setRetention] = useState({ episodic: 180, facts: 720, recordings: 90, autoForget: true });
 
-  const agents = useMemo(
-    () => Array.from(new Set(memorySeed.map((entry) => entry.agent))).sort(),
-    [],
-  );
+  const agents = UNIQUE_MEMORY_AGENTS;
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     return entries.filter((entry) => {
       if (type !== "all" && entry.type !== type) return false;
       if (agentFilter !== "all" && entry.agent !== agentFilter) return false;
@@ -246,7 +305,7 @@ export default function AgentMemoryPage() {
         entry.id.toLowerCase().includes(q)
       );
     });
-  }, [entries, query, type, agentFilter]);
+  }, [entries, deferredQuery, type, agentFilter]);
 
   const runRetrieval = () => {
     const q = retrieval.trim().toLowerCase();
@@ -301,67 +360,15 @@ export default function AgentMemoryPage() {
     });
   };
 
-  const columns: Column<MemoryEntry>[] = [
-    {
-      id: "scope",
-      header: "Memory",
-      cell: (row) => (
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[12px] font-medium">{row.scope}</span>
-            {row.pinned && <Pin className="size-3 text-primary" />}
-          </div>
-          <p className="mt-0.5 line-clamp-1 max-w-[420px] text-[11px] text-muted">{row.content}</p>
-        </div>
-      ),
-      accessor: (row) => row.scope,
-    },
-    {
-      id: "type",
-      header: "Type",
-      width: "132px",
-      cell: (row) => <Badge tone={typeMeta[row.type].tone}>{typeMeta[row.type].label}</Badge>,
-      accessor: (row) => row.type,
-    },
-    {
-      id: "agent",
-      header: "Owning agent",
-      cell: (row) => <span className="text-[11.5px] text-muted">{row.agent}</span>,
-      accessor: (row) => row.agent,
-    },
-    {
-      id: "confidence",
-      header: "Confidence",
-      width: "110px",
-      align: "right",
-      cell: (row) => (
-        <div className="flex items-center justify-end gap-2">
-          <Progress value={row.confidence * 100} height={4} className="w-12" tone={row.confidence > 0.85 ? "success" : "warning"} />
-          <span className="text-[11px] tabular text-muted">{Math.round(row.confidence * 100)}%</span>
-        </div>
-      ),
-      accessor: (row) => row.confidence,
-    },
-    {
-      id: "uses",
-      header: "Retrieved",
-      width: "90px",
-      align: "right",
-      cell: (row) => <span className="tabular text-[11.5px] text-muted">{row.uses}×</span>,
-      accessor: (row) => row.uses,
-    },
-    {
-      id: "updated",
-      header: "Updated",
-      width: "110px",
-      align: "right",
-      cell: (row) => <span className="text-[11px] text-muted-2">{relativeTime(row.updatedAt)}</span>,
-      accessor: (row) => row.updatedAt,
-    },
-  ];
-
-  const pinnedCount = entries.filter((entry) => entry.pinned).length;
-  const avgConfidence = entries.reduce((sum, entry) => sum + entry.confidence, 0) / entries.length;
+  const { pinnedCount, avgConfidence } = useMemo(() => {
+    let pinned = 0;
+    let sum = 0;
+    for (const entry of entries) {
+      if (entry.pinned) pinned++;
+      sum += entry.confidence;
+    }
+    return { pinnedCount: pinned, avgConfidence: entries.length ? sum / entries.length : 0 };
+  }, [entries]);
 
   return (
     <>
@@ -405,23 +412,23 @@ export default function AgentMemoryPage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="p-4">
           <p className="text-[11px] font-medium text-muted">Memories stored</p>
-          <p className="mt-1.5 text-[22px] font-semibold tabular tracking-[-0.02em]">{entries.length}</p>
+          <p className="mt-1.5 text-[22px] font-medium tabular tracking-[-0.02em]">{entries.length}</p>
           <p className="mt-1 text-[10.5px] text-muted-2">Across 34 agents · 12 shown in this fixture</p>
         </Card>
         <Card className="p-4">
           <p className="text-[11px] font-medium text-muted">Pinned / always-retrieve</p>
-          <p className="mt-1.5 text-[22px] font-semibold tabular tracking-[-0.02em]">{pinnedCount}</p>
+          <p className="mt-1.5 text-[22px] font-medium tabular tracking-[-0.02em]">{pinnedCount}</p>
           <p className="mt-1 text-[10.5px] text-muted-2">Policies are copied from the knowledge base, not learned</p>
         </Card>
         <Card className="p-4">
           <p className="text-[11px] font-medium text-muted">Mean confidence</p>
-          <p className="mt-1.5 text-[22px] font-semibold tabular tracking-[-0.02em]">{Math.round(avgConfidence * 100)}%</p>
+          <p className="mt-1.5 text-[22px] font-medium tabular tracking-[-0.02em]">{Math.round(avgConfidence * 100)}%</p>
           <p className="mt-1 text-[10.5px] text-muted-2">Below 60% an agent asks instead of asserting</p>
         </Card>
         <Card className="p-4">
           <p className="text-[11px] font-medium text-muted">Retrieval hit rate</p>
           <div className="mt-1.5 flex items-end justify-between gap-2">
-            <p className="text-[22px] font-semibold tabular tracking-[-0.02em]">91.4%</p>
+            <p className="text-[22px] font-medium tabular tracking-[-0.02em]">91.4%</p>
             <Delta value={2.7} />
           </div>
           <p className="mt-1 text-[10.5px] text-muted-2">Top-5 recall against 5,842 queries this month</p>
@@ -469,7 +476,7 @@ export default function AgentMemoryPage() {
                   </span>
                   <Badge tone={tier.tone}>{tier.life}</Badge>
                 </div>
-                <p className="mt-2 text-[12.5px] font-semibold">{tier.title}</p>
+                <p className="mt-2 text-[12.5px] font-medium">{tier.title}</p>
                 <p className="text-[11px] tabular text-muted">{tier.value}</p>
                 <p className="mt-1.5 text-[11px] leading-4 text-muted-2">{tier.body}</p>
               </div>
@@ -525,7 +532,7 @@ export default function AgentMemoryPage() {
         </Card>
       </div>
 
-      <Card className="mt-4">
+      <Card className="below-fold card-contain mt-4">
         <CardHeader
           title="Memory ledger"
           subtitle="Every entry carries an owner, a source and an expiry. Click a row to inspect or forget it."
@@ -534,7 +541,7 @@ export default function AgentMemoryPage() {
         />
         <DataTable
           data={filtered}
-          columns={columns}
+          columns={MEMORY_COLUMNS}
           pageSize={8}
           onRowClick={setSelected}
           emptyTitle="No matching memories"
